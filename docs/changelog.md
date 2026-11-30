@@ -1,5 +1,11 @@
 # Changelog
 
+### v1.6.0 · Sigmas Compare
+
+- New **Sigmas Compare** node: connect two SIGMAS outputs and see both schedules overlaid in one graph. A is solid with circles, B dashed with squares, so they read apart without relying on colour
+- **H3 Audio Shift Curve**: bending the audio shift no longer changes how loud the audio comes out — only its timing moves
+- H3 Audio Shift Curve's `debug` option now also logs the video and audio sigmas at each step
+
 ### v1.5.1 · License
 
 The pack is now GPL-3.0, the same license as ComfyUI. Releases up to v1.5.0 stay MIT.
