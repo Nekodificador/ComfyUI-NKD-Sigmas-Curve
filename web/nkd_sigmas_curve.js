@@ -6505,9 +6505,9 @@ const _sfc_main = /* @__PURE__ */ defineComponent({
     xUnit: {}
   },
   setup(__props, { expose: __expose }) {
-    const PAD = { top: 16, right: 14, bottom: 22, left: 42 };
-    const IW = CW - PAD.left - PAD.right;
-    const IH = CH - PAD.top - PAD.bottom;
+    const PAD2 = { top: 16, right: 14, bottom: 22, left: 42 };
+    const IW = CW - PAD2.left - PAD2.right;
+    const IH = CH - PAD2.top - PAD2.bottom;
     const PT_R = { idle: 4.5, hover: 6, active: 7 };
     const C = {
       bg: "#111318",
@@ -6567,12 +6567,12 @@ const _sfc_main = /* @__PURE__ */ defineComponent({
       if (a < 1e3) return v.toFixed(1);
       return v.toFixed(0);
     }
-    const toCanvasX = (nx) => PAD.left + nx * IW;
-    const toCanvasY = (ny) => PAD.top + (1 - ny) * IH;
-    const fromCX = (cx) => Math.max(0, Math.min(1, (cx - PAD.left) / IW));
-    const fromCY = (cy) => Math.max(0, Math.min(1, 1 - (cy - PAD.top) / IH));
-    const rawNX = (cx) => (cx - PAD.left) / IW;
-    const rawNY = (cy) => 1 - (cy - PAD.top) / IH;
+    const toCanvasX = (nx) => PAD2.left + nx * IW;
+    const toCanvasY = (ny) => PAD2.top + (1 - ny) * IH;
+    const fromCX = (cx) => Math.max(0, Math.min(1, (cx - PAD2.left) / IW));
+    const fromCY = (cy) => Math.max(0, Math.min(1, 1 - (cy - PAD2.top) / IH));
+    const rawNX = (cx) => (cx - PAD2.left) / IW;
+    const rawNY = (cy) => 1 - (cy - PAD2.top) / IH;
     function eventToLogical(e) {
       const rect = canvasRef.value.getBoundingClientRect();
       return {
@@ -6871,8 +6871,8 @@ const _sfc_main = /* @__PURE__ */ defineComponent({
       const bh = 14 + PAD_Y * 2;
       let bx = cx - bw / 2;
       let by = cy - bh - 10;
-      if (by < PAD.top) by = cy + 12;
-      bx = Math.max(PAD.left, Math.min(bx, PAD.left + IW - bw));
+      if (by < PAD2.top) by = cy + 12;
+      bx = Math.max(PAD2.left, Math.min(bx, PAD2.left + IW - bw));
       ctx.fillStyle = "rgba(15,18,26,0.88)";
       ctx.strokeStyle = dragging.value ? "rgba(255,107,107,0.6)" : "rgba(74,180,255,0.5)";
       ctx.lineWidth = 1;
@@ -6905,7 +6905,7 @@ const _sfc_main = /* @__PURE__ */ defineComponent({
       ctx.fillStyle = C.bg;
       ctx.fillRect(0, 0, CW, CH);
       ctx.fillStyle = "rgba(255,255,255,0.012)";
-      ctx.fillRect(PAD.left, PAD.top, IW, IH);
+      ctx.fillRect(PAD2.left, PAD2.top, IW, IH);
     }
     function drawControlPolygon() {
       const pts = [...points.value].sort((a, b) => a[0] - b[0]);
@@ -6931,19 +6931,19 @@ const _sfc_main = /* @__PURE__ */ defineComponent({
       for (let i = 1; i < 4; i++) {
         if (!snapEnabled.value) {
           ctx.beginPath();
-          ctx.moveTo(PAD.left + i / 4 * IW, PAD.top);
-          ctx.lineTo(PAD.left + i / 4 * IW, PAD.top + IH);
+          ctx.moveTo(PAD2.left + i / 4 * IW, PAD2.top);
+          ctx.lineTo(PAD2.left + i / 4 * IW, PAD2.top + IH);
           ctx.stroke();
         }
         ctx.beginPath();
-        ctx.moveTo(PAD.left, PAD.top + i / 4 * IH);
-        ctx.lineTo(PAD.left + IW, PAD.top + i / 4 * IH);
+        ctx.moveTo(PAD2.left, PAD2.top + i / 4 * IH);
+        ctx.lineTo(PAD2.left + IW, PAD2.top + i / 4 * IH);
         ctx.stroke();
       }
       ctx.setLineDash([]);
       ctx.strokeStyle = C.gridBorder;
       ctx.lineWidth = 0.75;
-      ctx.strokeRect(PAD.left + 0.5, PAD.top + 0.5, IW, IH);
+      ctx.strokeRect(PAD2.left + 0.5, PAD2.top + 0.5, IW, IH);
       ctx.restore();
     }
     function drawSnapGrid() {
@@ -6956,8 +6956,8 @@ const _sfc_main = /* @__PURE__ */ defineComponent({
       for (let i = 0; i <= steps; i++) {
         const cx = toCanvasX(i / steps);
         ctx.beginPath();
-        ctx.moveTo(cx, PAD.top);
-        ctx.lineTo(cx, PAD.top + IH);
+        ctx.moveTo(cx, PAD2.top);
+        ctx.lineTo(cx, PAD2.top + IH);
         ctx.stroke();
       }
       ctx.restore();
@@ -6973,25 +6973,25 @@ const _sfc_main = /* @__PURE__ */ defineComponent({
       ctx.textBaseline = "middle";
       [0, 0.25, 0.5, 0.75, 1].forEach((v) => {
         ctx.fillStyle = v === 0 || v === 1 ? C.axisLabel : C.axisLabelDim;
-        ctx.fillText((y0 + v * (ms - y0)).toFixed(3), PAD.left - 4, toCanvasY(v));
+        ctx.fillText((y0 + v * (ms - y0)).toFixed(3), PAD2.left - 4, toCanvasY(v));
       });
       ctx.textAlign = "center";
       ctx.textBaseline = "top";
       ctx.fillStyle = C.axisLabel;
-      ctx.fillText("0", PAD.left, PAD.top + IH + 4);
-      ctx.fillText(byStep ? String(steps) : "1", PAD.left + IW, PAD.top + IH + 4);
+      ctx.fillText("0", PAD2.left, PAD2.top + IH + 4);
+      ctx.fillText(byStep ? String(steps) : "1", PAD2.left + IW, PAD2.top + IH + 4);
       ctx.fillStyle = C.axisLabelDim;
       ctx.fillText(
         byStep ? String(Math.round(steps / 2)) : "0.5",
-        PAD.left + IW / 2,
-        PAD.top + IH + 4
+        PAD2.left + IW / 2,
+        PAD2.top + IH + 4
       );
       ctx.font = "8px sans-serif";
       ctx.fillStyle = C.axisLabelDim;
       ctx.textBaseline = "bottom";
-      ctx.fillText(byStep ? "steps →" : "progress →", PAD.left + IW * 0.75, CH - 1);
+      ctx.fillText(byStep ? "steps →" : "progress →", PAD2.left + IW * 0.75, CH - 1);
       ctx.save();
-      ctx.translate(8, PAD.top + IH / 2);
+      ctx.translate(8, PAD2.top + IH / 2);
       ctx.rotate(-Math.PI / 2);
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
@@ -7011,8 +7011,8 @@ const _sfc_main = /* @__PURE__ */ defineComponent({
     function drawFill() {
       ctx.save();
       buildPath();
-      ctx.lineTo(toCanvasX(1), PAD.top + IH);
-      ctx.lineTo(toCanvasX(0), PAD.top + IH);
+      ctx.lineTo(toCanvasX(1), PAD2.top + IH);
+      ctx.lineTo(toCanvasX(0), PAD2.top + IH);
       ctx.closePath();
       ctx.fillStyle = C.curveFade;
       ctx.fill();
@@ -7494,6 +7494,119 @@ const _export_sfc = (sfc, props) => {
   return target;
 };
 const SigmaCurveWidget = /* @__PURE__ */ _export_sfc(_sfc_main, [["__scopeId", "data-v-708cf9e1"]]);
+const NODE_NAME = "NKDSigmasCompare";
+const W = 400, H = 220, AR = H / W;
+const PAD = { l: 44, r: 12, t: 12, b: 24 };
+const BG = "#111318";
+function draw(canvas, a, b) {
+  const ctx = canvas.getContext("2d");
+  const S = 2;
+  canvas.width = W * S;
+  canvas.height = H * S;
+  ctx.setTransform(S, 0, 0, S, 0, 0);
+  ctx.fillStyle = BG;
+  ctx.fillRect(0, 0, W, H);
+  const iw = W - PAD.l - PAD.r, ih = H - PAD.t - PAD.b;
+  const series = [];
+  if (a == null ? void 0 : a.length) series.push({ v: a, name: "A", color: "#f2f2f2", dash: [], width: 2.5, shape: "circle" });
+  if (b == null ? void 0 : b.length) series.push({ v: b, name: "B", color: "#4a9fe8", dash: [7, 4], width: 2, shape: "square" });
+  const max = Math.max(1e-6, ...series.flatMap((s) => s.v));
+  const X = (t) => PAD.l + t * iw, Y = (s) => PAD.t + (1 - s / max) * ih;
+  ctx.strokeStyle = "rgba(255,255,255,0.08)";
+  ctx.fillStyle = "rgba(255,255,255,0.45)";
+  ctx.font = "10px monospace";
+  ctx.lineWidth = 1;
+  for (let i = 0; i <= 4; i++) {
+    const y = PAD.t + i / 4 * ih;
+    ctx.beginPath();
+    ctx.moveTo(PAD.l, y);
+    ctx.lineTo(W - PAD.r, y);
+    ctx.stroke();
+    ctx.textAlign = "right";
+    ctx.fillText((max * (1 - i / 4)).toFixed(2), PAD.l - 4, y + 3);
+  }
+  ctx.textAlign = "center";
+  ctx.fillText("0", X(0), H - 8);
+  ctx.fillText("progress", X(0.5), H - 8);
+  ctx.fillText("1", X(1), H - 8);
+  if (!series.length) {
+    ctx.fillText("run the node", X(0.5), Y(max / 2));
+    return;
+  }
+  for (const s of series) {
+    const n = s.v.length;
+    ctx.strokeStyle = s.color;
+    ctx.fillStyle = s.color;
+    ctx.lineWidth = s.width;
+    ctx.setLineDash(s.dash);
+    ctx.lineJoin = "round";
+    ctx.beginPath();
+    s.v.forEach((val, i) => {
+      const x = X(n > 1 ? i / (n - 1) : 0), y = Y(val);
+      i ? ctx.lineTo(x, y) : ctx.moveTo(x, y);
+    });
+    ctx.stroke();
+    ctx.setLineDash([]);
+    s.v.forEach((val, i) => {
+      const x = X(n > 1 ? i / (n - 1) : 0), y = Y(val);
+      if (s.shape === "circle") {
+        ctx.beginPath();
+        ctx.arc(x, y, 3, 0, Math.PI * 2);
+        ctx.fill();
+      } else {
+        ctx.strokeRect(x - 3, y - 3, 6, 6);
+      }
+    });
+  }
+  let lx = W - PAD.r - 8 - series.length * 78;
+  ctx.textAlign = "left";
+  for (const s of series) {
+    ctx.strokeStyle = s.color;
+    ctx.fillStyle = s.color;
+    ctx.lineWidth = s.width;
+    ctx.setLineDash(s.dash);
+    ctx.beginPath();
+    ctx.moveTo(lx, PAD.t + 10);
+    ctx.lineTo(lx + 22, PAD.t + 10);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.fillText(`${s.name} (${s.v.length - 1} st)`, lx + 26, PAD.t + 13);
+    lx += 78;
+  }
+}
+app.registerExtension({
+  name: "NKD.SigmasCompare",
+  async beforeRegisterNodeDef(nodeType, nodeData) {
+    if (nodeData.name !== NODE_NAME) return;
+    if (nodeType.prototype.__nkdWrapped) return;
+    nodeType.prototype.__nkdWrapped = true;
+    const origCreated = nodeType.prototype.onNodeCreated;
+    nodeType.prototype.onNodeCreated = function() {
+      const r = origCreated == null ? void 0 : origCreated.apply(this, arguments);
+      const canvas = document.createElement("canvas");
+      canvas.style.cssText = `width:100%;aspect-ratio:${W}/${H};display:block`;
+      draw(canvas, null, null);
+      const h = () => {
+        var _a;
+        return Math.round((((_a = this.size) == null ? void 0 : _a[0]) || W) * AR);
+      };
+      this.addDOMWidget("sigmas_compare", "NKD_SIGMAS_COMPARE", canvas, {
+        serialize: false,
+        hideOnZoom: false,
+        getMinHeight: h,
+        getMaxHeight: h,
+        getHeight: h
+      });
+      this.setSize([Math.max(this.size[0], 360), this.computeSize()[1] + h()]);
+      const origExec = this.onExecuted;
+      this.onExecuted = function(msg) {
+        origExec == null ? void 0 : origExec.apply(this, arguments);
+        draw(canvas, (msg == null ? void 0 : msg.sigmas_a) ?? null, (msg == null ? void 0 : msg.sigmas_b) ?? null);
+      };
+      return r;
+    };
+  }
+});
 const EXT_NAME = "NKD.SigmasCurve.Vue";
 const CURVE_NODES = {
   NKDSigmasCurve: {

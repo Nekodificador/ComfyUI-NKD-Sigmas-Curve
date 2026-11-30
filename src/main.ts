@@ -14,6 +14,7 @@ import { createApp, reactive } from "vue";
 import { app as comfyApp } from "../../scripts/app.js";
 import { api } from "../../scripts/api.js";
 import SigmaCurveWidget from "@/SigmaCurveWidget.vue";
+import "./compare";
 
 const EXT_NAME  = "NKD.SigmasCurve.Vue";
 

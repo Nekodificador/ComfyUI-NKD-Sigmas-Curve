@@ -18,6 +18,7 @@ MiniMax H3 only; other models ignore it.
 
 import json
 import logging
+import math
 
 import torch
 from comfy_api.latest import io
@@ -31,7 +32,10 @@ from .nkd_sigma_curve import _sample_curve
 # the curve is actually moved.
 H3_NOMINAL_AUDIO_SHIFT = 3.0
 
+H3_NOMINAL_VIDEO_SHIFT = 12.0
+
 _TO_KEY = "minimax_h3_sigma_shift_audio"
+_TO_KEY_VIDEO = "minimax_h3_sigma_shift_video"
 
 # The curve is a multiplier on the shift already in play, not a replacement for
 # it. Absolute values would silently override whatever MiniMaxH3SigmaShift set,
@@ -103,6 +107,45 @@ def _progress(timestep: torch.Tensor, sample_sigmas) -> float:
     return 1.0 - max(0.0, min(1.0, sigma))
 
 
+def _audio_sigma(sigma: float, shift_v: float, shift_a: float) -> float:
+    # Same mapping as comfy/ldm/minimax/model.py time_shift_sigma; copied so the
+    # pack still imports on ComfyUI builds without MiniMax H3.
+    base = sigma / (shift_v + sigma * (1.0 - shift_v))
+    return shift_a * base / (1.0 + (shift_a - 1.0) * base)
+
+
+def _retime_audio(executor, x, timestep, options, seed, inner, shift_v, shift_a, scale):
+    """Run one prediction with the audio retimed to ``shift_a``.
+
+    The sampler carries the audio as (sigma_v / sigma_a) * x_audio with sigma_a
+    from the model_sampling shifts, and the run-level audio_scale undoes it at the
+    end. The model rebuilds that carry from the per-step shift in
+    transformer_options, so a shift that differs from model_sampling's makes it
+    read the audio at the wrong amplitude and hand back x0 scaled by 1/multiplier.
+    Re-carry the audio into the frame the model expects, then map its prediction
+    back to the sampler's frame, so only the timestep the audio sees changes.
+    """
+    ms = inner.model_sampling
+    sigma = max(float(timestep.flatten()[0]), 1e-6)
+    carry_run = sigma / _audio_sigma(sigma, ms.shift, ms.audio_shift)
+    sigma_a = _audio_sigma(sigma, shift_v, shift_a)
+    carry_step = sigma / sigma_a
+
+    n = math.prod(inner.latent_shapes[0][1:])
+    x_audio = x[..., n:] / carry_run
+    x_in = x.clone()
+    x_in[..., n:] = x_audio * carry_step
+    denoised = executor(x_in, timestep, options, seed)
+
+    # invert the model's audio output (comfy/ldm/minimax/model.py forward):
+    # out = (1 - scale) * x_audio + (1 + (scale - 1) * sigma_a) * v
+    out = (x_in[..., n:] - denoised[..., n:]) / sigma
+    v = (out - (1.0 - scale) * x_audio) / (1.0 + (scale - 1.0) * sigma_a)
+    denoised = denoised.clone()
+    denoised[..., n:] = scale * (x_audio - sigma_a * v)
+    return denoised
+
+
 class NKDH3AudioShiftCurve(io.ComfyNode):
     """Per-step audio sigma shift for MiniMax H3, drawn as a curve."""
 
@@ -147,7 +190,7 @@ class NKDH3AudioShiftCurve(io.ComfyNode):
                 io.Boolean.Input(
                     "debug",
                     default=False,
-                    tooltip="Log the shift applied at each step to the console",
+                    tooltip="Log the shift and the video/audio sigmas at each step to the console",
                 ),
             ],
             outputs=[io.Model.Output()],
@@ -173,11 +216,14 @@ class NKDH3AudioShiftCurve(io.ComfyNode):
             # model's own default) stays in charge of it; the curve only bends
             # that value over the run.
             base = float(to.get(_TO_KEY, H3_NOMINAL_AUDIO_SHIFT))
+            shift_v = float(to.get(_TO_KEY_VIDEO, H3_NOMINAL_VIDEO_SHIFT))
             mult = lo + y * (hi - lo)
             shift = max(_SHIFT_LIMITS[0], min(_SHIFT_LIMITS[1], base * mult))
             if debug:
-                logging.info("[NKD H3 Audio Shift] t=%.3f  base=%.3f  x%.3f  -> %.3f",
-                             t, base, mult, shift)
+                sigma = max(float(timestep.flatten()[0]), 1e-6)
+                logging.info("[NKD H3 Audio Shift] t=%.3f  base=%.3f  x%.3f  -> %.3f  "
+                             "sigma_video=%.4f  sigma_audio=%.4f",
+                             t, base, mult, shift, sigma, _audio_sigma(sigma, shift_v, shift))
             # Copy rather than mutate: model_options is shared across the run and
             # merged into every conditioning batch, so writing in place would leak
             # this step's value into anything that reads it later.
@@ -185,7 +231,15 @@ class NKDH3AudioShiftCurve(io.ComfyNode):
             new_to[_TO_KEY] = shift
             new_options = dict(model_options)
             new_options["transformer_options"] = new_to
-            return executor(x, timestep, new_options, seed)
+            # Only the packed H3 latent carries the audio scaled (audio_scale != 1);
+            # anything else reads the shift as a plain timestep already.
+            inner = executor.class_obj.inner_model
+            audio_scale = getattr(inner, "audio_scale", None)
+            scale = audio_scale() if audio_scale is not None else 1.0
+            if scale == 1.0 or shift == base:
+                return executor(x, timestep, new_options, seed)
+            return _retime_audio(executor, x, timestep, new_options, seed,
+                                 inner, shift_v, shift, scale)
 
         m = model.clone()
         m.add_wrapper_with_key(
