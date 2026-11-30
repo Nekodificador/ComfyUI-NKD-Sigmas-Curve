@@ -26,4 +26,9 @@ NODE_DISPLAY_NAME_MAPPINGS["NKDSigmasCalibrate"] = "😺NKD Sigmas Calibrate"
 NODE_CLASS_MAPPINGS["NKDSigmasEqualize"] = NKDSigmasEqualize
 NODE_DISPLAY_NAME_MAPPINGS["NKDSigmasEqualize"] = "😺NKD Sigmas Equalize"
 
+from .nkd_sigmas_compare import NKDSigmasCompare  # noqa: E402
+
+NODE_CLASS_MAPPINGS["NKDSigmasCompare"] = NKDSigmasCompare
+NODE_DISPLAY_NAME_MAPPINGS["NKDSigmasCompare"] = "😺NKD Sigmas Compare"
+
 __all__ = ["NODE_CLASS_MAPPINGS", "NODE_DISPLAY_NAME_MAPPINGS"]

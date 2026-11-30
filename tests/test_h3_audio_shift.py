@@ -84,6 +84,8 @@ def demo():
         seen.clear()
         seen.update(mo["transformer_options"])
         return "out"
+    # a model without the packed audio carry (audio_scale missing)
+    executor.class_obj = types.SimpleNamespace(inner_model=object())
 
     class FakeModel:
         def clone(self):
@@ -114,6 +116,51 @@ def demo():
     assert abs(run(m._DEFAULT_CURVE, base=8.0) - 8.0) < 1e-6
     # Absurd settings still land inside what the model can be handed.
     assert run(ramp, base=25.0, lo_=10.0, hi_=10.0) == m._SHIFT_LIMITS[1]
+
+    # Packed H3 latent: the sampler carries the audio scaled by sigma_v / sigma_a
+    # with the model_sampling shifts. Replay the model's forward() carry with an
+    # oracle network and check the decoded audio x0 survives any multiplier
+    # (before the retime it came back scaled by 1/multiplier).
+    sv_, sa_ = 12.0, 3.0
+    shapes = [(1, 2), (1, 3)]          # packed [video(2) | audio(3)]
+    x0_audio = torch.tensor([0.8, -0.4, 0.3])
+    noise_audio = torch.tensor([0.2, 0.9, -0.6])
+    inner = types.SimpleNamespace(
+        latent_shapes=shapes,
+        model_sampling=types.SimpleNamespace(shift=sv_, audio_shift=sa_),
+        audio_scale=lambda: sv_ / sa_)
+
+    def h3(x, t, mo, seed):
+        to = mo["transformer_options"]
+        sigma = float(t[0])
+        scale = inner.audio_scale()
+        sig_a = m._audio_sigma(sigma, to["minimax_h3_sigma_shift_video"],
+                               to["minimax_h3_sigma_shift_audio"])
+        x_audio = x[..., 2:] * (sig_a / sigma)
+        v = (x_audio - x0_audio) / sig_a          # oracle at the timestep it is told
+        out = (1 - scale) * x_audio + (1 + (scale - 1) * sig_a) * v
+        den = x.clone()
+        den[..., 2:] = x[..., 2:] - sigma * out
+        den[..., :2] = 7.0
+        return den
+    h3.class_obj = types.SimpleNamespace(inner_model=inner)
+
+    for curve_y in (0.0, m._UNITY, 1.0):           # x0.5, x1, x2
+        flat = json.dumps({"points": [[0.0, curve_y, 1.0], [1.0, curve_y, 1.0]],
+                           "interpolation": "linear"})
+        fake = FakeModel()
+        m.NKDH3AudioShiftCurve.execute(fake, flat, lo, hi)
+        for sigma in (0.9, 0.5, 0.1, 0.01):
+            sig_run = m._audio_sigma(sigma, sv_, sa_)
+            x_audio = (1 - sig_run) * x0_audio + sig_run * noise_audio
+            x = torch.cat([torch.tensor([1.0, 2.0]), x_audio * sigma / sig_run]).view(1, 1, 5)
+            to = {"sample_sigmas": sched, "minimax_h3_sigma_shift_video": sv_,
+                  "minimax_h3_sigma_shift_audio": sa_}
+            den = fake.fn(h3, x, torch.tensor([sigma]), {"transformer_options": to}, 0)
+            assert torch.allclose(den[0, 0, 2:] / inner.audio_scale(), x0_audio, atol=1e-5), \
+                (curve_y, sigma, den)
+            assert torch.equal(den[0, 0, :2], torch.tensor([7.0, 7.0]))   # video untouched
+            assert torch.equal(x[0, 0, :2], torch.tensor([1.0, 2.0]))     # input not mutated
 
     print("h3 audio shift OK")
 
