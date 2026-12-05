@@ -4,7 +4,7 @@ build-backend = "flit_core.buildapi"
 
 [project]
 name = "nkd-sigmas-curve"
-version = "1.6.0"
+version = "1.6.1"
 description = "Interactive sigma schedule editor for ComfyUI — NURBS spline curve widget"
 license = { file = "LICENSE" }
 requires-python = ">=3.10"
@@ -16,3 +16,4 @@ Repository = "https://github.com/Nekodificador/ComfyUI-NKD-Sigmas-Curve"
 [tool.comfy]
 PublisherId = "nekodificador"
 DisplayName = "NKD Sigmas Curve"
+Banner = "https://raw.githubusercontent.com/Nekodificador/ComfyUI-NKD-Sigmas-Curve/master/docs/banner.svg"
