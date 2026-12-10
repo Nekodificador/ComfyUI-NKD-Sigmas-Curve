@@ -2,119 +2,10 @@
   <div class="nkd-root">
 
     <!-- ── Controls bar – row 1 ──────────────────────────────────────────── -->
-    <div class="nkd-sc-bar">
-      <div class="nkd-row nkd-row--controls">
-
-        <!-- Interpolation mode -->
-        <span class="nkd-label">Mode</span>
-        <select v-model="interpolation" class="nkd-select" @change="onInterpChange">
-          <option value="smooth">Smooth</option>
-          <option value="linear">Linear</option>
-        </select>
-
-        <div class="nkd-divider" />
-
-        <!-- Weight slider (smooth only) -->
-        <div v-show="interpolation === 'smooth'" class="nkd-group">
-          <span class="nkd-label">Weight</span>
-          <input
-            v-model.number="tension"
-            :style="rangeStyle(tension, 1, 10)"
-            type="range" min="1" max="10" step="0.1"
-            class="nkd-slider"
-            @input="onTensionInput"
-          />
-          <span class="nkd-mono">{{ tension.toFixed(1) }}</span>
-        </div>
-
-        <div class="nkd-spacer" />
-
-        <!-- Endpoint lock/unlock toggle -->
-        <button
-          class="nkd-btn"
-          :class="{ 'nkd-btn--active': !endpointsLocked }"
-          :title="endpointsLocked ? 'Unlock endpoints' : 'Lock endpoints'"
-          @click="toggleEndpointsLock"
-        >{{ endpointsLocked ? '⊠' : '⊡' }}</button>
-
-        <!-- Snap to steps toggle (only available when steps <= 15) -->
-        <button
-          class="nkd-btn"
-          :class="{ 'nkd-btn--active': snapEnabled, 'nkd-btn--disabled': extSteps > 15 }"
-          :disabled="extSteps > 15"
-          :title="extSteps > 15 ? 'Snap available up to 15 steps' : snapEnabled ? 'Disable snap to steps' : 'Enable snap to steps'"
-          @click="toggleSnap"
-        >⊞</button>
-
-        <!-- Reset button -->
-        <button class="nkd-btn" title="Reset curve" @click="resetCurve">↺</button>
-
-      </div>
-
-      <!-- Row 2: presets -->
-      <div class="nkd-row nkd-row--presets">
-        <span class="nkd-label">Preset</span>
-        <select
-          class="nkd-select nkd-select--preset"
-          :value="selectedPreset"
-          @change="onPresetSelect(($event.target as HTMLSelectElement).value)"
-        >
-          <option value="">— Select —</option>
-          <option
-            v-for="p in userPresets"
-            :key="p.name"
-            :value="p.name"
-          >{{ p.name }}</option>
-        </select>
-        <button
-          class="nkd-btn nkd-btn--preset"
-          title="Save current curve as a preset"
-          @click="saveCurrentAsPreset"
-        >Save</button>
-        <button
-          class="nkd-btn nkd-btn--preset"
-          :class="{ 'nkd-btn--disabled': !selectedPreset }"
-          :disabled="!selectedPreset"
-          title="Delete the selected preset"
-          @click="deleteSelectedPreset"
-        >Delete</button>
-      </div>
-
-      <!-- Row 3: reference controls (only when a reference input is connected) -->
-      <div v-if="referenceConnected" class="nkd-row nkd-row--ref">
-        <span class="nkd-label">Ref</span>
-        <button
-          class="nkd-btn nkd-btn--ref"
-          :class="{ 'nkd-btn--active nkd-btn--ref-active': showReference, 'nkd-btn--disabled': !referenceSigmas }"
-          :disabled="!referenceSigmas"
-          :title="!referenceSigmas ? 'Run the node to load reference' : showReference ? 'Hide reference overlay' : 'Show reference overlay'"
-          @click="toggleReference"
-        >{{ showReference ? 'Hide' : 'Show' }}</button>
-        <button
-          class="nkd-btn nkd-btn--ref"
-          :class="{ 'nkd-btn--disabled': !referenceSigmas }"
-          :disabled="!referenceSigmas"
-          :title="!referenceSigmas ? 'Run the node to load reference' : 'Match curve to reference shape'"
-          @click="initFromReference"
-        >Match</button>
-        <button
-          class="nkd-btn nkd-btn--ref"
-          :class="{ 'nkd-btn--disabled': points.length <= 2 }"
-          :disabled="points.length <= 2"
-          title="Halve the number of control points (keeps endpoints)"
-          @click="reducePoints"
-        >Reduce</button>
-      </div>
-
-      <!-- Row 3: hint + live info -->
-      <div class="nkd-row nkd-row--hint">
-        <span v-if="(xUnit ?? 'steps') === 'steps'" class="nkd-info">S: {{ extSteps }} | σmax: {{ fmtSigma(extMaxSigma) }}</span>
-        <span v-else class="nkd-info">{{ yLabel ?? 'y' }}: {{ fmtSigma(extYMin) }} → {{ fmtSigma(extMaxSigma) }}</span>
-        <div class="nkd-spacer" />
-        <span class="nkd-hint">
-          Click=add · Drag=move · Shift+click=delete<span v-if="!endpointsLocked"> · Endpoints unlocked</span>
-        </span>
-      </div>
+    <div class="nkd-sc-bar" title="Click to add a point · drag to move · Shift+click to delete">
+      <div class="nkd-row"><div class="nkd-seg" role="group" aria-label="Interpolation"><button :class="{ on: interpolation === 'smooth' }" @click="interpolation = 'smooth'; onInterpChange()">Smooth</button><button :class="{ on: interpolation === 'linear' }" @click="interpolation = 'linear'; onInterpChange()">Linear</button></div><div v-show="interpolation === 'smooth'" class="nkd-group"><input v-model.number="tension" :style="rangeStyle(tension, 1, 10)" type="range" min="1" max="10" step="0.1" class="nkd-slider" title="Weight" aria-label="Weight" @input="onTensionInput" /><span class="nkd-mono">{{ tension.toFixed(1) }}</span></div><div class="nkd-spacer" /><button class="nkd-ib" :class="{ 'nkd-ib--on': endpointsLocked }" :disabled="false" title="Endpoints locked: click to unlock" aria-label="Endpoints locked: click to unlock" @click="toggleEndpointsLock"><svg class="nkd-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" v-html="endpointsLocked ? ICONS.lock : ICONS.lockOpen"></svg></button><button class="nkd-ib" :class="{ 'nkd-ib--on': snapEnabled }" :disabled="extSteps > 15" title="Snap to steps (up to 15 steps)" aria-label="Snap to steps (up to 15 steps)" @click="toggleSnap"><svg class="nkd-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" v-html="ICONS.grid"></svg></button><button class="nkd-ib" :class="{ 'nkd-ib--on': false }" :disabled="false" title="Reset curve" aria-label="Reset curve" @click="resetCurve"><svg class="nkd-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" v-html="ICONS.reset"></svg></button></div>
+      <div class="nkd-row"><select class="nkd-select nkd-select--preset" :value="selectedPreset" aria-label="Preset" @change="onPresetSelect(($event.target as HTMLSelectElement).value)"><option value="">Presets</option><option v-for="p in userPresets" :key="p.name" :value="p.name">{{ p.name }}</option></select><button class="nkd-ib" :class="{ 'nkd-ib--on': false }" :disabled="false" title="Save current curve as a preset" aria-label="Save current curve as a preset" @click="saveCurrentAsPreset"><svg class="nkd-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" v-html="ICONS.save"></svg></button><button class="nkd-ib" :class="{ 'nkd-ib--on': false }" :disabled="!selectedPreset" title="Delete the selected preset" aria-label="Delete the selected preset" @click="deleteSelectedPreset"><svg class="nkd-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" v-html="ICONS.trash"></svg></button><div class="nkd-spacer" /><span v-if="(xUnit ?? 'steps') === 'steps'" class="nkd-info">{{ extSteps }} steps · σmax {{ fmtSigma(extMaxSigma) }}</span><span v-else class="nkd-info">{{ yLabel ?? 'y' }} {{ fmtSigma(extYMin) }} → {{ fmtSigma(extMaxSigma) }}</span></div>
+      <div v-if="referenceConnected" class="nkd-row"><button class="nkd-ib" :class="{ 'nkd-ib--on': showReference }" :disabled="!referenceSigmas" title="Show or hide the reference curve" aria-label="Show or hide the reference curve" @click="toggleReference"><svg class="nkd-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" v-html="ICONS.eye"></svg></button><button class="nkd-btn" :disabled="!referenceSigmas" @click="initFromReference" title="Match curve to reference shape">Match</button><button class="nkd-btn" :disabled="points.length <= 2" @click="reducePoints" title="Halve the number of control points (keeps endpoints)">Reduce</button></div>
     </div>
 
     <!-- ── Canvas ─────────────────────────────────────────────────────────── -->
@@ -147,8 +38,18 @@
  *   deserialise() – loads state from JSON string.
  */
 
-import { ref, computed, onMounted, watch } from "vue";
+import { ref, computed, onMounted, onBeforeUnmount, watch } from "vue";
 import { api } from "../../scripts/api.js";
+
+const ICONS = {
+  lock: '<rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>',
+  lockOpen: '<rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 9.9-1"/>',
+  grid: '<rect width="18" height="18" x="3" y="3" rx="2"/><path d="M3 9h18"/><path d="M3 15h18"/><path d="M9 3v18"/><path d="M15 3v18"/>',
+  reset: '<path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/>',
+  save: '<path d="M15.2 3a2 2 0 0 1 1.4.6l3.8 3.8a2 2 0 0 1 .6 1.4V19a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"/><path d="M17 21v-7a1 1 0 0 0-1-1H8a1 1 0 0 0-1 1v7"/><path d="M7 3v4a1 1 0 0 0 1 1h7"/>',
+  trash: '<path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/>',
+  eye: '<path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"/><circle cx="12" cy="12" r="3"/>',
+};
 
 // ── Layout constants ──────────────────────────────────────────────────────────
 
@@ -166,21 +67,46 @@ const IH  = CH - PAD.top  - PAD.bottom;
 const HIT_R = 10;
 const PT_R  = { idle: 4.5, hover: 6, active: 7 } as const;
 
+type Rgb = [number, number, number];
+let themeCache: { fg: Rgb; bg: Rgb } | null = null;
+const probe = document.createElement("canvas").getContext("2d", { willReadFrequently: true })!;
+
+function toRgb(color: string): Rgb {
+  probe.clearRect(0, 0, 1, 1);
+  probe.fillStyle = "#000";
+  probe.fillStyle = color;
+  probe.fillRect(0, 0, 1, 1);
+  const d = probe.getImageData(0, 0, 1, 1).data;
+  return [d[0], d[1], d[2]];
+}
+
+function theme() {
+  if (!themeCache) {
+    const cs = getComputedStyle(document.documentElement);
+    const v = (name: string, fallback: string) => cs.getPropertyValue(name).trim() || fallback;
+    themeCache = { fg: toRgb(v("--fg-color", "#efefef")), bg: toRgb(v("--comfy-input-bg", "#111318")) };
+  }
+  return themeCache;
+}
+
+const fg  = (a: number) => { const [r, g, b] = theme().fg; return `rgba(${r},${g},${b},${a})`; };
+const bgc = (a: number) => { const [r, g, b] = theme().bg; return `rgba(${r},${g},${b},${a})`; };
+
 const C = {
-  bg:           "#111318",
-  grid:         "rgba(255,255,255,0.06)",
-  gridBorder:   "rgba(255,255,255,0.16)",
-  curve:        "#4ab4ff",
-  curveFade:    "rgba(74,180,255,0.15)",
-  pt:           "#4ab4ff",
-  ptHover:      "#ffd166",
-  ptActive:     "#ff6b6b",
-  ptStroke:     "rgba(0,0,0,0.65)",
-  axisLabel:    "rgba(255,255,255,0.40)",
-  axisLabelDim: "rgba(255,255,255,0.20)",
-  handle:       "rgba(74,180,255,0.50)",
-  handleDot:    "rgba(74,180,255,0.75)",
-} as const;
+  get bg()           { return bgc(1); },
+  get grid()         { return fg(0.07); },
+  get gridBorder()   { return fg(0.18); },
+  get curve()        { return fg(1); },
+  get curveFade()    { return fg(0.07); },
+  get pt()           { return fg(1); },
+  get ptHover()      { return fg(1); },
+  get ptActive()     { return fg(1); },
+  get ptStroke()     { return bgc(1); },
+  get axisLabel()    { return fg(0.45); },
+  get axisLabelDim() { return fg(0.22); },
+  get handle()       { return fg(0.35); },
+  get handleDot()    { return fg(0.6); },
+};
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -569,7 +495,7 @@ function drawReferenceCurve(): void {
   const n = refs.length;
 
   ctx!.save();
-  ctx!.strokeStyle = "rgba(255,180,60,0.55)";
+  ctx!.strokeStyle = fg(0.3);
   ctx!.lineWidth   = 1.5;
   ctx!.setLineDash([5, 4]);
   ctx!.lineJoin    = "round";
@@ -587,7 +513,7 @@ function drawReferenceCurve(): void {
   // Draw a small dot at each reference sample so it's clear where the
   // scheduler's discrete sigma points lie — useful when refN ≠ steps+1.
   ctx!.setLineDash([]);
-  ctx!.fillStyle = "rgba(255,180,60,0.85)";
+  ctx!.fillStyle = fg(0.5);
   for (let i = 0; i < n; i++) {
     const t  = i / (n - 1);
     const ny = Math.max(0, Math.min(1, refs[i] / ms));
@@ -630,8 +556,8 @@ function drawPointTooltip(): void {
   bx = Math.max(PAD.left, Math.min(bx, PAD.left + IW - bw));
 
   // Background pill
-  ctx!.fillStyle   = "rgba(15,18,26,0.88)";
-  ctx!.strokeStyle = dragging.value ? "rgba(255,107,107,0.6)" : "rgba(74,180,255,0.5)";
+  ctx!.fillStyle   = bgc(0.9);
+  ctx!.strokeStyle = fg(0.35);
   ctx!.lineWidth   = 1;
   ctx!.beginPath();
   ctx!.roundRect(bx, by, bw, bh, 4);
@@ -639,7 +565,7 @@ function drawPointTooltip(): void {
   ctx!.stroke();
 
   // Text
-  ctx!.fillStyle   = "#e8eef8";
+  ctx!.fillStyle   = fg(1);
   ctx!.textAlign   = "left";
   ctx!.textBaseline = "middle";
   ctx!.fillText(label, bx + PAD_X, by + bh / 2);
@@ -665,7 +591,7 @@ function redraw(): void {
 function drawBg(): void {
   ctx!.fillStyle = C.bg;
   ctx!.fillRect(0, 0, CW, CH);
-  ctx!.fillStyle = "rgba(255,255,255,0.012)";
+  ctx!.fillStyle = fg(0.012);
   ctx!.fillRect(PAD.left, PAD.top, IW, IH);
 }
 
@@ -677,7 +603,7 @@ function drawControlPolygon(): void {
 
   ctx!.save();
   ctx!.setLineDash([3, 4]);
-  ctx!.strokeStyle = "rgba(255,255,255,0.12)";
+  ctx!.strokeStyle = fg(0.12);
   ctx!.lineWidth   = 1;
   ctx!.beginPath();
   ctx!.moveTo(toCanvasX(pts[0][0]), toCanvasY(pts[0][1]));
@@ -713,7 +639,7 @@ function drawSnapGrid(): void {
   const steps = extSteps.value;
   if (!snapEnabled.value || steps <= 0) return;
   ctx!.save();
-  ctx!.strokeStyle = "rgba(74,180,255,0.18)";
+  ctx!.strokeStyle = fg(0.12);
   ctx!.lineWidth   = 0.75;
   ctx!.setLineDash([2, 3]);
   for (let i = 0; i <= steps; i++) {
@@ -827,7 +753,7 @@ function drawPoints(): void {
 
     // Lock ring for first and last points
     if (isLocked) {
-      ctx!.strokeStyle = "rgba(255,255,255,0.18)";
+      ctx!.strokeStyle = fg(0.18);
       ctx!.lineWidth   = 1;
       ctx!.beginPath();
       ctx!.arc(cx, cy, r + 3.5, 0, Math.PI * 2);
@@ -1126,6 +1052,13 @@ function emit(): void { props.onChange?.(serialise()); }
 watch([interpolation, tension], () => { invalidateCache(); redraw(); });
 // Redraw when snap state changes
 watch(snapEnabled, redraw);
+let themeObserver: MutationObserver | null = null;
+onMounted(() => {
+  themeObserver = new MutationObserver(() => { themeCache = null; if (ctx) redraw(); });
+  themeObserver.observe(document.documentElement, { attributes: true, attributeFilter: ["class", "style", "data-theme"] });
+  themeObserver.observe(document.head, { childList: true, subtree: true, characterData: true });
+});
+onBeforeUnmount(() => themeObserver?.disconnect());
 // Redraw when external widget values change (live axis labels)
 // Auto-disable snap if steps exceeds the maximum
 watch(extSteps, (newSteps) => {
@@ -1238,20 +1171,10 @@ onMounted(() => {
   min-width: 0;
 }
 
-.nkd-row--controls { padding: 5px 8px 3px; }
-.nkd-row--presets  { padding: 3px 8px;     border-top: 1px solid var(--border-color, rgba(255,255,255,0.06)); }
-.nkd-row--ref      { padding: 3px 8px;     border-top: 1px solid var(--nkd-ref-accent, rgba(255,180,60,0.2)); }
-.nkd-row--hint     { padding: 3px 8px 5px; }
 
+.nkd-row { padding: 0; }
 .nkd-select--preset { flex: 1 1 auto; min-width: 0; max-width: 240px; }
-.nkd-btn--preset    { padding: 2px 8px; }
 
-.nkd-label {
-  font-size: 10px;
-  color: var(--descrip-text, rgba(255,255,255,0.45));
-  white-space: nowrap;
-  flex-shrink: 0;
-}
 
 /* ── Select (themed to ComfyUI) ─────────────────────────────────────────── */
 .nkd-select {
@@ -1298,8 +1221,8 @@ onMounted(() => {
   border-radius: 3px;
   background: linear-gradient(
     to right,
-    var(--p-primary-color, #4ab4ff) 0 var(--nkd-fill, 0%),
-    var(--comfy-input-bg, #252830) var(--nkd-fill, 0%) 100%
+    var(--fg-color, #efefef) 0 var(--nkd-fill, 0%),
+    color-mix(in srgb, var(--fg-color, #efefef) 16%, transparent) var(--nkd-fill, 0%) 100%
   );
 }
 .nkd-slider::-webkit-slider-thumb {
@@ -1316,12 +1239,12 @@ onMounted(() => {
 .nkd-slider::-moz-range-track {
   height: 5px;
   border-radius: 3px;
-  background: var(--comfy-input-bg, #252830);
+  background: color-mix(in srgb, var(--fg-color, #efefef) 16%, transparent);
 }
 .nkd-slider::-moz-range-progress {
   height: 5px;
   border-radius: 3px;
-  background: var(--p-primary-color, #4ab4ff);
+  background: var(--fg-color, #efefef);
 }
 .nkd-slider::-moz-range-thumb {
   width: 13px;
@@ -1371,15 +1294,6 @@ onMounted(() => {
   cursor: not-allowed;
 }
 
-/* Reference-row buttons keep the semantic amber accent */
-.nkd-btn--ref:hover:not(:disabled) {
-  border-color: var(--nkd-ref-accent, #ffb43c);
-  color: var(--fg-color, rgba(255,255,255,0.95));
-}
-.nkd-btn--ref-active {
-  border-color: var(--nkd-ref-accent, #ffb43c);
-  color: var(--nkd-ref-accent, #ffb43c);
-}
 
 .nkd-info {
   font-size: 10px;
@@ -1389,11 +1303,6 @@ onMounted(() => {
   font-variant-numeric: tabular-nums;
 }
 
-.nkd-hint {
-  font-size: 9.5px;
-  color: var(--descrip-text, rgba(255,255,255,0.32));
-  opacity: 0.7;
-}
 
 /* Canvas */
 .nkd-canvas {
@@ -1403,4 +1312,17 @@ onMounted(() => {
   cursor: crosshair;
   background: var(--comfy-input-bg, #111318);
 }
+
+.nkd-sc-bar { gap: 4px; padding: 6px 8px; border-bottom: 0; background: transparent; }
+.nkd-sc-bar .nkd-row { overflow: visible; min-height: 24px; }
+.nkd-ic { width: 14px; height: 14px; display: block; }
+.nkd-ib { width: 24px; height: 24px; padding: 0; display: flex; align-items: center; justify-content: center; border: 0; border-radius: 6px; background: transparent; color: var(--input-text, var(--fg-color)); cursor: pointer; flex-shrink: 0; }
+.nkd-ib:hover:not(:disabled) { background: color-mix(in srgb, var(--fg-color, #efefef) 8%, transparent); color: var(--fg-color); }
+.nkd-ib--on { background: color-mix(in srgb, var(--fg-color, #efefef) 14%, transparent); color: var(--fg-color); }
+.nkd-ib:disabled { opacity: 0.35; cursor: not-allowed; }
+.nkd-seg { display: flex; padding: 2px; border-radius: 7px; background: color-mix(in srgb, var(--fg-color, #efefef) 7%, transparent); flex-shrink: 0; }
+.nkd-seg button { border: 0; background: transparent; color: var(--descrip-text, var(--fg-color)); padding: 2px 9px; border-radius: 5px; font: inherit; cursor: pointer; }
+.nkd-seg button.on { background: color-mix(in srgb, var(--fg-color, #efefef) 16%, transparent); color: var(--fg-color); }
+.nkd-sc-bar .nkd-select, .nkd-sc-bar .nkd-btn { border: 0; background: color-mix(in srgb, var(--fg-color, #efefef) 7%, transparent); border-radius: 6px; padding: 3px 8px; }
+.nkd-sc-bar .nkd-select:hover, .nkd-sc-bar .nkd-select:focus { border: 0; }
 </style>

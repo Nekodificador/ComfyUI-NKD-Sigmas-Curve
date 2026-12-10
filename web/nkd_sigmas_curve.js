@@ -199,9 +199,6 @@ function looseEqual(a, b) {
   }
   return String(a) === String(b);
 }
-function looseIndexOf(arr, val) {
-  return arr.findIndex((item) => looseEqual(item, val));
-}
 const isRef$1 = (val) => {
   return !!(val && val["__v_isRef"] === true);
 };
@@ -6324,71 +6321,6 @@ const vModelText = {
     el.value = newValue;
   }
 };
-const vModelSelect = {
-  // <select multiple> value need to be deep traversed
-  deep: true,
-  created(el, { value, modifiers: { number } }, vnode) {
-    const isSetModel = isSet(value);
-    addEventListener(el, "change", () => {
-      const selectedVal = Array.prototype.filter.call(el.options, (o) => o.selected).map(
-        (o) => number ? looseToNumber(getValue(o)) : getValue(o)
-      );
-      el[assignKey](
-        el.multiple ? isSetModel ? new Set(selectedVal) : selectedVal : selectedVal[0]
-      );
-      el._assigning = true;
-      nextTick(() => {
-        el._assigning = false;
-      });
-    });
-    el[assignKey] = getModelAssigner(vnode);
-  },
-  // set value in mounted & updated because <select> relies on its children
-  // <option>s.
-  mounted(el, { value }) {
-    setSelected(el, value);
-  },
-  beforeUpdate(el, _binding, vnode) {
-    el[assignKey] = getModelAssigner(vnode);
-  },
-  updated(el, { value }) {
-    if (!el._assigning) {
-      setSelected(el, value);
-    }
-  }
-};
-function setSelected(el, value) {
-  const isMultiple = el.multiple;
-  const isArrayValue = isArray(value);
-  if (isMultiple && !isArrayValue && !isSet(value)) {
-    return;
-  }
-  for (let i = 0, l = el.options.length; i < l; i++) {
-    const option = el.options[i];
-    const optionValue = getValue(option);
-    if (isMultiple) {
-      if (isArrayValue) {
-        const optionType = typeof optionValue;
-        if (optionType === "string" || optionType === "number") {
-          option.selected = value.some((v) => String(v) === String(optionValue));
-        } else {
-          option.selected = looseIndexOf(value, optionValue) > -1;
-        }
-      } else {
-        option.selected = value.has(optionValue);
-      }
-    } else if (looseEqual(getValue(option), value)) {
-      if (el.selectedIndex !== i) el.selectedIndex = i;
-      return;
-    }
-  }
-  if (!isMultiple && el.selectedIndex !== -1) {
-    el.selectedIndex = -1;
-  }
-}
-function getValue(el) {
-  return "_value" in el ? el._value : el.value;
-}
 const systemModifiers = ["ctrl", "shift", "alt", "meta"];
 const modifierGuards = {
   stop: (e) => e.stopPropagation(),
@@ -6458,24 +6390,28 @@ function normalizeContainer(container) {
   return container;
 }
 const _hoisted_1 = { class: "nkd-root" };
-const _hoisted_2 = { class: "nkd-sc-bar" };
-const _hoisted_3 = { class: "nkd-row nkd-row--controls" };
-const _hoisted_4 = { class: "nkd-group" };
-const _hoisted_5 = { class: "nkd-mono" };
-const _hoisted_6 = ["title"];
-const _hoisted_7 = ["disabled", "title"];
-const _hoisted_8 = { class: "nkd-row nkd-row--presets" };
-const _hoisted_9 = ["value"];
-const _hoisted_10 = ["value"];
-const _hoisted_11 = ["disabled"];
-const _hoisted_12 = {
-  key: 0,
-  class: "nkd-row nkd-row--ref"
+const _hoisted_2 = {
+  class: "nkd-sc-bar",
+  title: "Click to add a point · drag to move · Shift+click to delete"
 };
-const _hoisted_13 = ["disabled", "title"];
-const _hoisted_14 = ["disabled", "title"];
+const _hoisted_3 = { class: "nkd-row" };
+const _hoisted_4 = {
+  class: "nkd-seg",
+  role: "group",
+  "aria-label": "Interpolation"
+};
+const _hoisted_5 = { class: "nkd-group" };
+const _hoisted_6 = { class: "nkd-mono" };
+const _hoisted_7 = ["innerHTML"];
+const _hoisted_8 = ["disabled"];
+const _hoisted_9 = ["innerHTML"];
+const _hoisted_10 = ["innerHTML"];
+const _hoisted_11 = { class: "nkd-row" };
+const _hoisted_12 = ["value"];
+const _hoisted_13 = ["value"];
+const _hoisted_14 = ["innerHTML"];
 const _hoisted_15 = ["disabled"];
-const _hoisted_16 = { class: "nkd-row nkd-row--hint" };
+const _hoisted_16 = ["innerHTML"];
 const _hoisted_17 = {
   key: 0,
   class: "nkd-info"
@@ -6484,8 +6420,14 @@ const _hoisted_18 = {
   key: 1,
   class: "nkd-info"
 };
-const _hoisted_19 = { class: "nkd-hint" };
-const _hoisted_20 = { key: 0 };
+const _hoisted_19 = {
+  key: 0,
+  class: "nkd-row"
+};
+const _hoisted_20 = ["disabled"];
+const _hoisted_21 = ["innerHTML"];
+const _hoisted_22 = ["disabled"];
+const _hoisted_23 = ["disabled"];
 const CW = 400;
 const CH = 200;
 const MIN_RENDER_SCALE = 2;
@@ -6505,22 +6447,79 @@ const _sfc_main = /* @__PURE__ */ defineComponent({
     xUnit: {}
   },
   setup(__props, { expose: __expose }) {
+    const ICONS = {
+      lock: '<rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>',
+      lockOpen: '<rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 9.9-1"/>',
+      grid: '<rect width="18" height="18" x="3" y="3" rx="2"/><path d="M3 9h18"/><path d="M3 15h18"/><path d="M9 3v18"/><path d="M15 3v18"/>',
+      reset: '<path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/>',
+      save: '<path d="M15.2 3a2 2 0 0 1 1.4.6l3.8 3.8a2 2 0 0 1 .6 1.4V19a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"/><path d="M17 21v-7a1 1 0 0 0-1-1H8a1 1 0 0 0-1 1v7"/><path d="M7 3v4a1 1 0 0 0 1 1h7"/>',
+      trash: '<path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/>',
+      eye: '<path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"/><circle cx="12" cy="12" r="3"/>'
+    };
     const PAD2 = { top: 16, right: 14, bottom: 22, left: 42 };
     const IW = CW - PAD2.left - PAD2.right;
     const IH = CH - PAD2.top - PAD2.bottom;
     const PT_R = { idle: 4.5, hover: 6, active: 7 };
+    let themeCache = null;
+    const probe = document.createElement("canvas").getContext("2d", { willReadFrequently: true });
+    function toRgb(color) {
+      probe.clearRect(0, 0, 1, 1);
+      probe.fillStyle = "#000";
+      probe.fillStyle = color;
+      probe.fillRect(0, 0, 1, 1);
+      const d = probe.getImageData(0, 0, 1, 1).data;
+      return [d[0], d[1], d[2]];
+    }
+    function theme() {
+      if (!themeCache) {
+        const cs = getComputedStyle(document.documentElement);
+        const v = (name, fallback) => cs.getPropertyValue(name).trim() || fallback;
+        themeCache = { fg: toRgb(v("--fg-color", "#efefef")), bg: toRgb(v("--comfy-input-bg", "#111318")) };
+      }
+      return themeCache;
+    }
+    const fg = (a) => {
+      const [r, g, b] = theme().fg;
+      return `rgba(${r},${g},${b},${a})`;
+    };
+    const bgc = (a) => {
+      const [r, g, b] = theme().bg;
+      return `rgba(${r},${g},${b},${a})`;
+    };
     const C = {
-      bg: "#111318",
-      grid: "rgba(255,255,255,0.06)",
-      gridBorder: "rgba(255,255,255,0.16)",
-      curve: "#4ab4ff",
-      curveFade: "rgba(74,180,255,0.15)",
-      pt: "#4ab4ff",
-      ptHover: "#ffd166",
-      ptActive: "#ff6b6b",
-      ptStroke: "rgba(0,0,0,0.65)",
-      axisLabel: "rgba(255,255,255,0.40)",
-      axisLabelDim: "rgba(255,255,255,0.20)"
+      get bg() {
+        return bgc(1);
+      },
+      get grid() {
+        return fg(0.07);
+      },
+      get gridBorder() {
+        return fg(0.18);
+      },
+      get curve() {
+        return fg(1);
+      },
+      get curveFade() {
+        return fg(0.07);
+      },
+      get pt() {
+        return fg(1);
+      },
+      get ptHover() {
+        return fg(1);
+      },
+      get ptActive() {
+        return fg(1);
+      },
+      get ptStroke() {
+        return bgc(1);
+      },
+      get axisLabel() {
+        return fg(0.45);
+      },
+      get axisLabelDim() {
+        return fg(0.22);
+      }
     };
     const props = __props;
     function rangeStyle(v, min, max) {
@@ -6824,7 +6823,7 @@ const _sfc_main = /* @__PURE__ */ defineComponent({
       if (ms <= 0) return;
       const n = refs.length;
       ctx.save();
-      ctx.strokeStyle = "rgba(255,180,60,0.55)";
+      ctx.strokeStyle = fg(0.3);
       ctx.lineWidth = 1.5;
       ctx.setLineDash([5, 4]);
       ctx.lineJoin = "round";
@@ -6839,7 +6838,7 @@ const _sfc_main = /* @__PURE__ */ defineComponent({
       }
       ctx.stroke();
       ctx.setLineDash([]);
-      ctx.fillStyle = "rgba(255,180,60,0.85)";
+      ctx.fillStyle = fg(0.5);
       for (let i = 0; i < n; i++) {
         const t = i / (n - 1);
         const ny = Math.max(0, Math.min(1, refs[i] / ms));
@@ -6873,14 +6872,14 @@ const _sfc_main = /* @__PURE__ */ defineComponent({
       let by = cy - bh - 10;
       if (by < PAD2.top) by = cy + 12;
       bx = Math.max(PAD2.left, Math.min(bx, PAD2.left + IW - bw));
-      ctx.fillStyle = "rgba(15,18,26,0.88)";
-      ctx.strokeStyle = dragging.value ? "rgba(255,107,107,0.6)" : "rgba(74,180,255,0.5)";
+      ctx.fillStyle = bgc(0.9);
+      ctx.strokeStyle = fg(0.35);
       ctx.lineWidth = 1;
       ctx.beginPath();
       ctx.roundRect(bx, by, bw, bh, 4);
       ctx.fill();
       ctx.stroke();
-      ctx.fillStyle = "#e8eef8";
+      ctx.fillStyle = fg(1);
       ctx.textAlign = "left";
       ctx.textBaseline = "middle";
       ctx.fillText(label, bx + PAD_X, by + bh / 2);
@@ -6904,7 +6903,7 @@ const _sfc_main = /* @__PURE__ */ defineComponent({
     function drawBg() {
       ctx.fillStyle = C.bg;
       ctx.fillRect(0, 0, CW, CH);
-      ctx.fillStyle = "rgba(255,255,255,0.012)";
+      ctx.fillStyle = fg(0.012);
       ctx.fillRect(PAD2.left, PAD2.top, IW, IH);
     }
     function drawControlPolygon() {
@@ -6913,7 +6912,7 @@ const _sfc_main = /* @__PURE__ */ defineComponent({
       if (n < 2) return;
       ctx.save();
       ctx.setLineDash([3, 4]);
-      ctx.strokeStyle = "rgba(255,255,255,0.12)";
+      ctx.strokeStyle = fg(0.12);
       ctx.lineWidth = 1;
       ctx.beginPath();
       ctx.moveTo(toCanvasX(pts[0][0]), toCanvasY(pts[0][1]));
@@ -6950,7 +6949,7 @@ const _sfc_main = /* @__PURE__ */ defineComponent({
       const steps = extSteps.value;
       if (!snapEnabled.value || steps <= 0) return;
       ctx.save();
-      ctx.strokeStyle = "rgba(74,180,255,0.18)";
+      ctx.strokeStyle = fg(0.12);
       ctx.lineWidth = 0.75;
       ctx.setLineDash([2, 3]);
       for (let i = 0; i <= steps; i++) {
@@ -7053,7 +7052,7 @@ const _sfc_main = /* @__PURE__ */ defineComponent({
         ctx.lineWidth = 1.5;
         ctx.stroke();
         if (isLocked) {
-          ctx.strokeStyle = "rgba(255,255,255,0.18)";
+          ctx.strokeStyle = fg(0.18);
           ctx.lineWidth = 1;
           ctx.beginPath();
           ctx.arc(cx, cy, r + 3.5, 0, Math.PI * 2);
@@ -7311,6 +7310,16 @@ const _sfc_main = /* @__PURE__ */ defineComponent({
       redraw();
     });
     watch(snapEnabled, redraw);
+    let themeObserver = null;
+    onMounted(() => {
+      themeObserver = new MutationObserver(() => {
+        themeCache = null;
+        if (ctx) redraw();
+      });
+      themeObserver.observe(document.documentElement, { attributes: true, attributeFilter: ["class", "style", "data-theme"] });
+      themeObserver.observe(document.head, { childList: true, subtree: true, characterData: true });
+    });
+    onBeforeUnmount(() => themeObserver == null ? void 0 : themeObserver.disconnect());
     watch(extSteps, (newSteps) => {
       if (newSteps > 15 && snapToSteps.value) {
         snapToSteps.value = false;
@@ -7361,28 +7370,33 @@ const _sfc_main = /* @__PURE__ */ defineComponent({
       return openBlock(), createElementBlock("div", _hoisted_1, [
         createBaseVNode("div", _hoisted_2, [
           createBaseVNode("div", _hoisted_3, [
-            _cache[6] || (_cache[6] = createBaseVNode("span", { class: "nkd-label" }, "Mode", -1)),
-            withDirectives(createBaseVNode("select", {
-              "onUpdate:modelValue": _cache[0] || (_cache[0] = ($event) => interpolation.value = $event),
-              class: "nkd-select",
-              onChange: onInterpChange
-            }, [..._cache[4] || (_cache[4] = [
-              createBaseVNode("option", { value: "smooth" }, "Smooth", -1),
-              createBaseVNode("option", { value: "linear" }, "Linear", -1)
-            ])], 544), [
-              [vModelSelect, interpolation.value]
+            createBaseVNode("div", _hoisted_4, [
+              createBaseVNode("button", {
+                class: normalizeClass({ on: interpolation.value === "smooth" }),
+                onClick: _cache[0] || (_cache[0] = ($event) => {
+                  interpolation.value = "smooth";
+                  onInterpChange();
+                })
+              }, "Smooth", 2),
+              createBaseVNode("button", {
+                class: normalizeClass({ on: interpolation.value === "linear" }),
+                onClick: _cache[1] || (_cache[1] = ($event) => {
+                  interpolation.value = "linear";
+                  onInterpChange();
+                })
+              }, "Linear", 2)
             ]),
-            _cache[7] || (_cache[7] = createBaseVNode("div", { class: "nkd-divider" }, null, -1)),
-            withDirectives(createBaseVNode("div", _hoisted_4, [
-              _cache[5] || (_cache[5] = createBaseVNode("span", { class: "nkd-label" }, "Weight", -1)),
+            withDirectives(createBaseVNode("div", _hoisted_5, [
               withDirectives(createBaseVNode("input", {
-                "onUpdate:modelValue": _cache[1] || (_cache[1] = ($event) => tension.value = $event),
+                "onUpdate:modelValue": _cache[2] || (_cache[2] = ($event) => tension.value = $event),
                 style: normalizeStyle(rangeStyle(tension.value, 1, 10)),
                 type: "range",
                 min: "1",
                 max: "10",
                 step: "0.1",
                 class: "nkd-slider",
+                title: "Weight",
+                "aria-label": "Weight",
                 onInput: onTensionInput
               }, null, 36), [
                 [
@@ -7392,84 +7406,158 @@ const _sfc_main = /* @__PURE__ */ defineComponent({
                   { number: true }
                 ]
               ]),
-              createBaseVNode("span", _hoisted_5, toDisplayString(tension.value.toFixed(1)), 1)
+              createBaseVNode("span", _hoisted_6, toDisplayString(tension.value.toFixed(1)), 1)
             ], 512), [
               [vShow, interpolation.value === "smooth"]
             ]),
-            _cache[8] || (_cache[8] = createBaseVNode("div", { class: "nkd-spacer" }, null, -1)),
+            _cache[5] || (_cache[5] = createBaseVNode("div", { class: "nkd-spacer" }, null, -1)),
             createBaseVNode("button", {
-              class: normalizeClass(["nkd-btn", { "nkd-btn--active": !endpointsLocked.value }]),
-              title: endpointsLocked.value ? "Unlock endpoints" : "Lock endpoints",
+              class: normalizeClass(["nkd-ib", { "nkd-ib--on": endpointsLocked.value }]),
+              disabled: false,
+              title: "Endpoints locked: click to unlock",
+              "aria-label": "Endpoints locked: click to unlock",
               onClick: toggleEndpointsLock
-            }, toDisplayString(endpointsLocked.value ? "⊠" : "⊡"), 11, _hoisted_6),
+            }, [
+              (openBlock(), createElementBlock("svg", {
+                class: "nkd-ic",
+                viewBox: "0 0 24 24",
+                fill: "none",
+                stroke: "currentColor",
+                "stroke-width": "2",
+                "stroke-linecap": "round",
+                "stroke-linejoin": "round",
+                "aria-hidden": "true",
+                innerHTML: endpointsLocked.value ? ICONS.lock : ICONS.lockOpen
+              }, null, 8, _hoisted_7))
+            ], 2),
             createBaseVNode("button", {
-              class: normalizeClass(["nkd-btn", { "nkd-btn--active": snapEnabled.value, "nkd-btn--disabled": extSteps.value > 15 }]),
+              class: normalizeClass(["nkd-ib", { "nkd-ib--on": snapEnabled.value }]),
               disabled: extSteps.value > 15,
-              title: extSteps.value > 15 ? "Snap available up to 15 steps" : snapEnabled.value ? "Disable snap to steps" : "Enable snap to steps",
+              title: "Snap to steps (up to 15 steps)",
+              "aria-label": "Snap to steps (up to 15 steps)",
               onClick: toggleSnap
-            }, "⊞", 10, _hoisted_7),
+            }, [
+              (openBlock(), createElementBlock("svg", {
+                class: "nkd-ic",
+                viewBox: "0 0 24 24",
+                fill: "none",
+                stroke: "currentColor",
+                "stroke-width": "2",
+                "stroke-linecap": "round",
+                "stroke-linejoin": "round",
+                "aria-hidden": "true",
+                innerHTML: ICONS.grid
+              }, null, 8, _hoisted_9))
+            ], 10, _hoisted_8),
             createBaseVNode("button", {
-              class: "nkd-btn",
+              class: normalizeClass(["nkd-ib", { "nkd-ib--on": false }]),
+              disabled: false,
               title: "Reset curve",
+              "aria-label": "Reset curve",
               onClick: resetCurve
-            }, "↺")
+            }, [
+              (openBlock(), createElementBlock("svg", {
+                class: "nkd-ic",
+                viewBox: "0 0 24 24",
+                fill: "none",
+                stroke: "currentColor",
+                "stroke-width": "2",
+                "stroke-linecap": "round",
+                "stroke-linejoin": "round",
+                "aria-hidden": "true",
+                innerHTML: ICONS.reset
+              }, null, 8, _hoisted_10))
+            ])
           ]),
-          createBaseVNode("div", _hoisted_8, [
-            _cache[10] || (_cache[10] = createBaseVNode("span", { class: "nkd-label" }, "Preset", -1)),
+          createBaseVNode("div", _hoisted_11, [
             createBaseVNode("select", {
               class: "nkd-select nkd-select--preset",
               value: selectedPreset.value,
-              onChange: _cache[2] || (_cache[2] = ($event) => onPresetSelect($event.target.value))
+              "aria-label": "Preset",
+              onChange: _cache[3] || (_cache[3] = ($event) => onPresetSelect($event.target.value))
             }, [
-              _cache[9] || (_cache[9] = createBaseVNode("option", { value: "" }, "— Select —", -1)),
+              _cache[6] || (_cache[6] = createBaseVNode("option", { value: "" }, "Presets", -1)),
               (openBlock(true), createElementBlock(Fragment, null, renderList(userPresets.value, (p2) => {
                 return openBlock(), createElementBlock("option", {
                   key: p2.name,
                   value: p2.name
-                }, toDisplayString(p2.name), 9, _hoisted_10);
+                }, toDisplayString(p2.name), 9, _hoisted_13);
               }), 128))
-            ], 40, _hoisted_9),
+            ], 40, _hoisted_12),
             createBaseVNode("button", {
-              class: "nkd-btn nkd-btn--preset",
+              class: normalizeClass(["nkd-ib", { "nkd-ib--on": false }]),
+              disabled: false,
               title: "Save current curve as a preset",
+              "aria-label": "Save current curve as a preset",
               onClick: saveCurrentAsPreset
-            }, "Save"),
+            }, [
+              (openBlock(), createElementBlock("svg", {
+                class: "nkd-ic",
+                viewBox: "0 0 24 24",
+                fill: "none",
+                stroke: "currentColor",
+                "stroke-width": "2",
+                "stroke-linecap": "round",
+                "stroke-linejoin": "round",
+                "aria-hidden": "true",
+                innerHTML: ICONS.save
+              }, null, 8, _hoisted_14))
+            ]),
             createBaseVNode("button", {
-              class: normalizeClass(["nkd-btn nkd-btn--preset", { "nkd-btn--disabled": !selectedPreset.value }]),
+              class: normalizeClass(["nkd-ib", { "nkd-ib--on": false }]),
               disabled: !selectedPreset.value,
               title: "Delete the selected preset",
+              "aria-label": "Delete the selected preset",
               onClick: deleteSelectedPreset
-            }, "Delete", 10, _hoisted_11)
+            }, [
+              (openBlock(), createElementBlock("svg", {
+                class: "nkd-ic",
+                viewBox: "0 0 24 24",
+                fill: "none",
+                stroke: "currentColor",
+                "stroke-width": "2",
+                "stroke-linecap": "round",
+                "stroke-linejoin": "round",
+                "aria-hidden": "true",
+                innerHTML: ICONS.trash
+              }, null, 8, _hoisted_16))
+            ], 8, _hoisted_15),
+            _cache[7] || (_cache[7] = createBaseVNode("div", { class: "nkd-spacer" }, null, -1)),
+            (__props.xUnit ?? "steps") === "steps" ? (openBlock(), createElementBlock("span", _hoisted_17, toDisplayString(extSteps.value) + " steps · σmax " + toDisplayString(fmtSigma(extMaxSigma.value)), 1)) : (openBlock(), createElementBlock("span", _hoisted_18, toDisplayString(__props.yLabel ?? "y") + " " + toDisplayString(fmtSigma(extYMin.value)) + " → " + toDisplayString(fmtSigma(extMaxSigma.value)), 1))
           ]),
-          referenceConnected.value ? (openBlock(), createElementBlock("div", _hoisted_12, [
-            _cache[11] || (_cache[11] = createBaseVNode("span", { class: "nkd-label" }, "Ref", -1)),
+          referenceConnected.value ? (openBlock(), createElementBlock("div", _hoisted_19, [
             createBaseVNode("button", {
-              class: normalizeClass(["nkd-btn nkd-btn--ref", { "nkd-btn--active nkd-btn--ref-active": showReference.value, "nkd-btn--disabled": !referenceSigmas.value }]),
+              class: normalizeClass(["nkd-ib", { "nkd-ib--on": showReference.value }]),
               disabled: !referenceSigmas.value,
-              title: !referenceSigmas.value ? "Run the node to load reference" : showReference.value ? "Hide reference overlay" : "Show reference overlay",
+              title: "Show or hide the reference curve",
+              "aria-label": "Show or hide the reference curve",
               onClick: toggleReference
-            }, toDisplayString(showReference.value ? "Hide" : "Show"), 11, _hoisted_13),
+            }, [
+              (openBlock(), createElementBlock("svg", {
+                class: "nkd-ic",
+                viewBox: "0 0 24 24",
+                fill: "none",
+                stroke: "currentColor",
+                "stroke-width": "2",
+                "stroke-linecap": "round",
+                "stroke-linejoin": "round",
+                "aria-hidden": "true",
+                innerHTML: ICONS.eye
+              }, null, 8, _hoisted_21))
+            ], 10, _hoisted_20),
             createBaseVNode("button", {
-              class: normalizeClass(["nkd-btn nkd-btn--ref", { "nkd-btn--disabled": !referenceSigmas.value }]),
+              class: "nkd-btn",
               disabled: !referenceSigmas.value,
-              title: !referenceSigmas.value ? "Run the node to load reference" : "Match curve to reference shape",
-              onClick: initFromReference
-            }, "Match", 10, _hoisted_14),
+              onClick: initFromReference,
+              title: "Match curve to reference shape"
+            }, "Match", 8, _hoisted_22),
             createBaseVNode("button", {
-              class: normalizeClass(["nkd-btn nkd-btn--ref", { "nkd-btn--disabled": points.value.length <= 2 }]),
+              class: "nkd-btn",
               disabled: points.value.length <= 2,
-              title: "Halve the number of control points (keeps endpoints)",
-              onClick: reducePoints
-            }, "Reduce", 10, _hoisted_15)
-          ])) : createCommentVNode("", true),
-          createBaseVNode("div", _hoisted_16, [
-            (__props.xUnit ?? "steps") === "steps" ? (openBlock(), createElementBlock("span", _hoisted_17, "S: " + toDisplayString(extSteps.value) + " | σmax: " + toDisplayString(fmtSigma(extMaxSigma.value)), 1)) : (openBlock(), createElementBlock("span", _hoisted_18, toDisplayString(__props.yLabel ?? "y") + ": " + toDisplayString(fmtSigma(extYMin.value)) + " → " + toDisplayString(fmtSigma(extMaxSigma.value)), 1)),
-            _cache[13] || (_cache[13] = createBaseVNode("div", { class: "nkd-spacer" }, null, -1)),
-            createBaseVNode("span", _hoisted_19, [
-              _cache[12] || (_cache[12] = createTextVNode(" Click=add · Drag=move · Shift+click=delete", -1)),
-              !endpointsLocked.value ? (openBlock(), createElementBlock("span", _hoisted_20, " · Endpoints unlocked")) : createCommentVNode("", true)
-            ])
-          ])
+              onClick: reducePoints,
+              title: "Halve the number of control points (keeps endpoints)"
+            }, "Reduce", 8, _hoisted_23)
+          ])) : createCommentVNode("", true)
         ]),
         createBaseVNode("canvas", {
           ref_key: "canvasRef",
@@ -7479,7 +7567,7 @@ const _sfc_main = /* @__PURE__ */ defineComponent({
           onMousemove: withModifiers(onMove, ["stop"]),
           onMouseup: withModifiers(onUp, ["stop"]),
           onMouseleave: withModifiers(onLeave, ["stop"]),
-          onContextmenu: _cache[3] || (_cache[3] = withModifiers(() => {
+          onContextmenu: _cache[4] || (_cache[4] = withModifiers(() => {
           }, ["prevent"]))
         }, null, 544)
       ]);
@@ -7493,7 +7581,7 @@ const _export_sfc = (sfc, props) => {
   }
   return target;
 };
-const SigmaCurveWidget = /* @__PURE__ */ _export_sfc(_sfc_main, [["__scopeId", "data-v-708cf9e1"]]);
+const SigmaCurveWidget = /* @__PURE__ */ _export_sfc(_sfc_main, [["__scopeId", "data-v-f6b248ac"]]);
 const NODE_NAME = "NKDSigmasCompare";
 const W = 400, H = 220, AR = H / W;
 const PAD = { l: 44, r: 12, t: 12, b: 24 };
@@ -7815,7 +7903,8 @@ app.registerExtension({
       const CANVAS_H = 200;
       const CANVAS_AR = CANVAS_H / CANVAS_W;
       let barH = 50;
-      const ROW_SAFETY = 8;
+      const ROW_SAFETY = 2;
+      const canvasH = (fallbackW) => Math.round((container.clientWidth || fallbackW) * CANVAS_AR);
       this.addDOMWidget(
         "sigma_curve_editor",
         "CURVE_EDITOR",
@@ -7833,15 +7922,15 @@ app.registerExtension({
           // so the widget gets exactly the space it needs.
           getMinHeight: () => {
             var _a2;
-            return Math.round((((_a2 = this.size) == null ? void 0 : _a2[0]) || CANVAS_W) * CANVAS_AR) + barH + ROW_SAFETY;
+            return canvasH(((_a2 = this.size) == null ? void 0 : _a2[0]) || CANVAS_W) + barH + ROW_SAFETY;
           },
           getMaxHeight: () => {
             var _a2;
-            return Math.round((((_a2 = this.size) == null ? void 0 : _a2[0]) || CANVAS_W) * CANVAS_AR) + barH + ROW_SAFETY;
+            return canvasH(((_a2 = this.size) == null ? void 0 : _a2[0]) || CANVAS_W) + barH + ROW_SAFETY;
           },
           getHeight: () => {
             var _a2;
-            return Math.round((((_a2 = this.size) == null ? void 0 : _a2[0]) || CANVAS_W) * CANVAS_AR) + barH + ROW_SAFETY;
+            return canvasH(((_a2 = this.size) == null ? void 0 : _a2[0]) || CANVAS_W) + barH + ROW_SAFETY;
           }
         }
       );
@@ -7856,7 +7945,7 @@ app.registerExtension({
       this.computeSize = function(_w) {
         const sz = origComputeSize();
         const width = sz[0] || this.size[0];
-        const needed = Math.round(width * CANVAS_AR) + barH + ROW_SAFETY;
+        const needed = canvasH(width) + barH + ROW_SAFETY;
         if (sz[1] < needed) sz[1] = needed;
         return sz;
       };
@@ -7868,6 +7957,7 @@ app.registerExtension({
         if (saved) instance.deserialise(saved);
         if ((_a2 = instance.forceResize) == null ? void 0 : _a2.call(instance)) v1NeedsInit = false;
       };
+      let lastContainerW = 0;
       const remeasureBar = () => {
         const barEl = container.querySelector(".nkd-sc-bar");
         const measured = barEl ? barEl.offsetHeight : 0;
@@ -7875,6 +7965,10 @@ app.registerExtension({
           barH = measured;
           const sz = this.computeSize(this.size[0]);
           this.setSize(sz);
+          this.setDirtyCanvas(true, true);
+        } else if (container.clientWidth > 0 && container.clientWidth !== lastContainerW) {
+          lastContainerW = container.clientWidth;
+          this.setSize([this.size[0], this.computeSize(this.size[0])[1]]);
           this.setDirtyCanvas(true, true);
         }
       };
@@ -7890,6 +7984,7 @@ app.registerExtension({
       requestAnimationFrame(() => {
         const barEl = container.querySelector(".nkd-sc-bar");
         if (barEl) barObserver.observe(barEl);
+        barObserver.observe(container);
       });
       const origRemoved = this.onRemoved;
       this.onRemoved = function() {
@@ -7910,7 +8005,7 @@ app.registerExtension({
   try {
     if (typeof document != "undefined") {
       var elementStyle = document.createElement("style");
-      elementStyle.appendChild(document.createTextNode('/* ── Root — shared visual language with Relight / Lens Blur ─────────────── */\n.nkd-root[data-v-708cf9e1] {\n  display: flex;\n  flex-direction: column;\n  height: 100%;\n  background: var(--comfy-menu-bg, #111318);\n  overflow: hidden;\n  border-radius: 8px;\n  font-family: var(--font-family, "Inter", sans-serif);\n  font-size: 11px;\n  color: var(--fg-color, #c8d0e0);\n  user-select: none;\n}\n/* Universal border-box inside the widget — prevents fixed-width children\n   from overflowing the node and "bleeding" past its border. */\n.nkd-root[data-v-708cf9e1], .nkd-root[data-v-708cf9e1] *, .nkd-root[data-v-708cf9e1] *::before, .nkd-root[data-v-708cf9e1] *::after {\n  box-sizing: border-box;\n}\n\n/* ── Controls bar (single container, internal row separators) ──────────── */\n.nkd-sc-bar[data-v-708cf9e1] {\n  display: flex;\n  flex-direction: column;\n  background: var(--comfy-menu-bg, #1a1c22);\n  border-bottom: 1px solid var(--border-color, #2a2d36);\n  min-width: 0;\n}\n.nkd-row[data-v-708cf9e1] {\n  display: flex;\n  align-items: center;\n  gap: 6px;\n  flex-wrap: nowrap;\n  overflow: hidden;\n  min-width: 0;\n}\n.nkd-row--controls[data-v-708cf9e1] { padding: 5px 8px 3px;\n}\n.nkd-row--presets[data-v-708cf9e1]  { padding: 3px 8px;     border-top: 1px solid var(--border-color, rgba(255,255,255,0.06));\n}\n.nkd-row--ref[data-v-708cf9e1]      { padding: 3px 8px;     border-top: 1px solid var(--nkd-ref-accent, rgba(255,180,60,0.2));\n}\n.nkd-row--hint[data-v-708cf9e1]     { padding: 3px 8px 5px;\n}\n.nkd-select--preset[data-v-708cf9e1] { flex: 1 1 auto; min-width: 0; max-width: 240px;\n}\n.nkd-btn--preset[data-v-708cf9e1]    { padding: 2px 8px;\n}\n.nkd-label[data-v-708cf9e1] {\n  font-size: 10px;\n  color: var(--descrip-text, rgba(255,255,255,0.45));\n  white-space: nowrap;\n  flex-shrink: 0;\n}\n\n/* ── Select (themed to ComfyUI) ─────────────────────────────────────────── */\n.nkd-select[data-v-708cf9e1] {\n  font-size: 11px;\n  background: var(--comfy-input-bg, #252830);\n  border: 1px solid var(--border-color, #3a3d46);\n  color: var(--input-text, #c8d0e0);\n  border-radius: 5px;\n  padding: 2px 6px;\n  cursor: pointer;\n  outline: none;\n  transition: border-color 0.12s;\n}\n.nkd-select[data-v-708cf9e1]:hover,\n.nkd-select[data-v-708cf9e1]:focus { border-color: var(--p-primary-color, #4ab4ff);\n}\n.nkd-divider[data-v-708cf9e1] {\n  width: 1px; height: 14px;\n  background: var(--border-color, rgba(255,255,255,0.12));\n  margin: 0 2px;\n  flex-shrink: 0;\n}\n.nkd-group[data-v-708cf9e1] {\n  display: flex;\n  align-items: center;\n  gap: 6px;\n  min-width: 0;\n}\n\n/* ── Slider (matches .rl-range / .lb-range in the other NKD nodes) ──────── */\n.nkd-slider[data-v-708cf9e1] {\n  width: 80px;\n  height: 14px;\n  margin: 0;\n  background: transparent;\n  cursor: pointer;\n  flex-shrink: 0;\n  -webkit-appearance: none;\n  appearance: none;\n}\n.nkd-slider[data-v-708cf9e1]::-webkit-slider-runnable-track {\n  height: 5px;\n  border-radius: 3px;\n  background: linear-gradient(\n    to right,\n    var(--p-primary-color, #4ab4ff) 0 var(--nkd-fill, 0%),\n    var(--comfy-input-bg, #252830) var(--nkd-fill, 0%) 100%\n  );\n}\n.nkd-slider[data-v-708cf9e1]::-webkit-slider-thumb {\n  -webkit-appearance: none;\n  appearance: none;\n  margin-top: -4px;\n  width: 13px;\n  height: 13px;\n  border-radius: 50%;\n  background: var(--fg-color, #e5e7eb);\n  border: 1px solid var(--border-color, #1f2937);\n  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.4);\n}\n.nkd-slider[data-v-708cf9e1]::-moz-range-track {\n  height: 5px;\n  border-radius: 3px;\n  background: var(--comfy-input-bg, #252830);\n}\n.nkd-slider[data-v-708cf9e1]::-moz-range-progress {\n  height: 5px;\n  border-radius: 3px;\n  background: var(--p-primary-color, #4ab4ff);\n}\n.nkd-slider[data-v-708cf9e1]::-moz-range-thumb {\n  width: 13px;\n  height: 13px;\n  border-radius: 50%;\n  background: var(--fg-color, #e5e7eb);\n  border: 1px solid var(--border-color, #1f2937);\n}\n.nkd-mono[data-v-708cf9e1] {\n  font-size: 10px;\n  font-family: monospace;\n  color: var(--fg-color, #cbd5e1);\n  min-width: 28px;\n  font-variant-numeric: tabular-nums;\n  flex-shrink: 0;\n}\n.nkd-spacer[data-v-708cf9e1] { flex: 1; min-width: 4px;\n}\n\n/* ── Unified button (matches .rl-btn) ───────────────────────────────────── */\n.nkd-btn[data-v-708cf9e1] {\n  font-size: 11px;\n  font-family: var(--font-family, sans-serif);\n  background: var(--comfy-input-bg, #252830);\n  border: 1px solid var(--border-color, #3a3d46);\n  color: var(--input-text, rgba(255,255,255,0.65));\n  border-radius: 5px;\n  padding: 2px 8px;\n  cursor: pointer;\n  line-height: 1.5;\n  white-space: nowrap;\n  flex-shrink: 0;\n  transition: border-color 0.12s, color 0.12s, background 0.12s;\n}\n.nkd-btn[data-v-708cf9e1]:hover:not(:disabled) {\n  border-color: var(--p-primary-color, #4ab4ff);\n  color: var(--fg-color, rgba(255,255,255,0.95));\n}\n.nkd-btn--active[data-v-708cf9e1] {\n  border-color: var(--p-primary-color, #4ab4ff);\n  color: var(--p-primary-color, #4ab4ff);\n}\n.nkd-btn[data-v-708cf9e1]:disabled,\n.nkd-btn--disabled[data-v-708cf9e1] {\n  opacity: 0.35;\n  cursor: not-allowed;\n}\n\n/* Reference-row buttons keep the semantic amber accent */\n.nkd-btn--ref[data-v-708cf9e1]:hover:not(:disabled) {\n  border-color: var(--nkd-ref-accent, #ffb43c);\n  color: var(--fg-color, rgba(255,255,255,0.95));\n}\n.nkd-btn--ref-active[data-v-708cf9e1] {\n  border-color: var(--nkd-ref-accent, #ffb43c);\n  color: var(--nkd-ref-accent, #ffb43c);\n}\n.nkd-info[data-v-708cf9e1] {\n  font-size: 10px;\n  font-family: monospace;\n  color: var(--descrip-text, rgba(180,210,255,0.65));\n  white-space: nowrap;\n  font-variant-numeric: tabular-nums;\n}\n.nkd-hint[data-v-708cf9e1] {\n  font-size: 9.5px;\n  color: var(--descrip-text, rgba(255,255,255,0.32));\n  opacity: 0.7;\n}\n\n/* Canvas */\n.nkd-canvas[data-v-708cf9e1] {\n  display: block;\n  width: 100%;\n  height: auto;\n  cursor: crosshair;\n  background: var(--comfy-input-bg, #111318);\n}'));
+      elementStyle.appendChild(document.createTextNode('/* ── Root — shared visual language with Relight / Lens Blur ─────────────── */\n.nkd-root[data-v-f6b248ac] {\r\n  display: flex;\r\n  flex-direction: column;\r\n  height: 100%;\r\n  background: var(--comfy-menu-bg, #111318);\r\n  overflow: hidden;\r\n  border-radius: 8px;\r\n  font-family: var(--font-family, "Inter", sans-serif);\r\n  font-size: 11px;\r\n  color: var(--fg-color, #c8d0e0);\r\n  user-select: none;\n}\r\n/* Universal border-box inside the widget — prevents fixed-width children\r\n   from overflowing the node and "bleeding" past its border. */\n.nkd-root[data-v-f6b248ac], .nkd-root[data-v-f6b248ac] *, .nkd-root[data-v-f6b248ac] *::before, .nkd-root[data-v-f6b248ac] *::after {\r\n  box-sizing: border-box;\n}\r\n\r\n/* ── Controls bar (single container, internal row separators) ──────────── */\n.nkd-sc-bar[data-v-f6b248ac] {\r\n  display: flex;\r\n  flex-direction: column;\r\n  background: var(--comfy-menu-bg, #1a1c22);\r\n  border-bottom: 1px solid var(--border-color, #2a2d36);\r\n  min-width: 0;\n}\n.nkd-row[data-v-f6b248ac] {\r\n  display: flex;\r\n  align-items: center;\r\n  gap: 6px;\r\n  flex-wrap: nowrap;\r\n  overflow: hidden;\r\n  min-width: 0;\n}\n.nkd-row[data-v-f6b248ac] { padding: 0;\n}\n.nkd-select--preset[data-v-f6b248ac] { flex: 1 1 auto; min-width: 0; max-width: 240px;\n}\r\n\r\n\r\n/* ── Select (themed to ComfyUI) ─────────────────────────────────────────── */\n.nkd-select[data-v-f6b248ac] {\r\n  font-size: 11px;\r\n  background: var(--comfy-input-bg, #252830);\r\n  border: 1px solid var(--border-color, #3a3d46);\r\n  color: var(--input-text, #c8d0e0);\r\n  border-radius: 5px;\r\n  padding: 2px 6px;\r\n  cursor: pointer;\r\n  outline: none;\r\n  transition: border-color 0.12s;\n}\n.nkd-select[data-v-f6b248ac]:hover,\r\n.nkd-select[data-v-f6b248ac]:focus { border-color: var(--p-primary-color, #4ab4ff);\n}\n.nkd-divider[data-v-f6b248ac] {\r\n  width: 1px; height: 14px;\r\n  background: var(--border-color, rgba(255,255,255,0.12));\r\n  margin: 0 2px;\r\n  flex-shrink: 0;\n}\n.nkd-group[data-v-f6b248ac] {\r\n  display: flex;\r\n  align-items: center;\r\n  gap: 6px;\r\n  min-width: 0;\n}\r\n\r\n/* ── Slider (matches .rl-range / .lb-range in the other NKD nodes) ──────── */\n.nkd-slider[data-v-f6b248ac] {\r\n  width: 80px;\r\n  height: 14px;\r\n  margin: 0;\r\n  background: transparent;\r\n  cursor: pointer;\r\n  flex-shrink: 0;\r\n  -webkit-appearance: none;\r\n  appearance: none;\n}\n.nkd-slider[data-v-f6b248ac]::-webkit-slider-runnable-track {\r\n  height: 5px;\r\n  border-radius: 3px;\r\n  background: linear-gradient(\r\n    to right,\r\n    var(--fg-color, #efefef) 0 var(--nkd-fill, 0%),\r\n    color-mix(in srgb, var(--fg-color, #efefef) 16%, transparent) var(--nkd-fill, 0%) 100%\r\n  );\n}\n.nkd-slider[data-v-f6b248ac]::-webkit-slider-thumb {\r\n  -webkit-appearance: none;\r\n  appearance: none;\r\n  margin-top: -4px;\r\n  width: 13px;\r\n  height: 13px;\r\n  border-radius: 50%;\r\n  background: var(--fg-color, #e5e7eb);\r\n  border: 1px solid var(--border-color, #1f2937);\r\n  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.4);\n}\n.nkd-slider[data-v-f6b248ac]::-moz-range-track {\r\n  height: 5px;\r\n  border-radius: 3px;\r\n  background: color-mix(in srgb, var(--fg-color, #efefef) 16%, transparent);\n}\n.nkd-slider[data-v-f6b248ac]::-moz-range-progress {\r\n  height: 5px;\r\n  border-radius: 3px;\r\n  background: var(--fg-color, #efefef);\n}\n.nkd-slider[data-v-f6b248ac]::-moz-range-thumb {\r\n  width: 13px;\r\n  height: 13px;\r\n  border-radius: 50%;\r\n  background: var(--fg-color, #e5e7eb);\r\n  border: 1px solid var(--border-color, #1f2937);\n}\n.nkd-mono[data-v-f6b248ac] {\r\n  font-size: 10px;\r\n  font-family: monospace;\r\n  color: var(--fg-color, #cbd5e1);\r\n  min-width: 28px;\r\n  font-variant-numeric: tabular-nums;\r\n  flex-shrink: 0;\n}\n.nkd-spacer[data-v-f6b248ac] { flex: 1; min-width: 4px;\n}\r\n\r\n/* ── Unified button (matches .rl-btn) ───────────────────────────────────── */\n.nkd-btn[data-v-f6b248ac] {\r\n  font-size: 11px;\r\n  font-family: var(--font-family, sans-serif);\r\n  background: var(--comfy-input-bg, #252830);\r\n  border: 1px solid var(--border-color, #3a3d46);\r\n  color: var(--input-text, rgba(255,255,255,0.65));\r\n  border-radius: 5px;\r\n  padding: 2px 8px;\r\n  cursor: pointer;\r\n  line-height: 1.5;\r\n  white-space: nowrap;\r\n  flex-shrink: 0;\r\n  transition: border-color 0.12s, color 0.12s, background 0.12s;\n}\n.nkd-btn[data-v-f6b248ac]:hover:not(:disabled) {\r\n  border-color: var(--p-primary-color, #4ab4ff);\r\n  color: var(--fg-color, rgba(255,255,255,0.95));\n}\n.nkd-btn--active[data-v-f6b248ac] {\r\n  border-color: var(--p-primary-color, #4ab4ff);\r\n  color: var(--p-primary-color, #4ab4ff);\n}\n.nkd-btn[data-v-f6b248ac]:disabled,\r\n.nkd-btn--disabled[data-v-f6b248ac] {\r\n  opacity: 0.35;\r\n  cursor: not-allowed;\n}\n.nkd-info[data-v-f6b248ac] {\r\n  font-size: 10px;\r\n  font-family: monospace;\r\n  color: var(--descrip-text, rgba(180,210,255,0.65));\r\n  white-space: nowrap;\r\n  font-variant-numeric: tabular-nums;\n}\r\n\r\n\r\n/* Canvas */\n.nkd-canvas[data-v-f6b248ac] {\r\n  display: block;\r\n  width: 100%;\r\n  height: auto;\r\n  cursor: crosshair;\r\n  background: var(--comfy-input-bg, #111318);\n}\n.nkd-sc-bar[data-v-f6b248ac] { gap: 4px; padding: 6px 8px; border-bottom: 0; background: transparent;\n}\n.nkd-sc-bar .nkd-row[data-v-f6b248ac] { overflow: visible; min-height: 24px;\n}\n.nkd-ic[data-v-f6b248ac] { width: 14px; height: 14px; display: block;\n}\n.nkd-ib[data-v-f6b248ac] { width: 24px; height: 24px; padding: 0; display: flex; align-items: center; justify-content: center; border: 0; border-radius: 6px; background: transparent; color: var(--input-text, var(--fg-color)); cursor: pointer; flex-shrink: 0;\n}\n.nkd-ib[data-v-f6b248ac]:hover:not(:disabled) { background: color-mix(in srgb, var(--fg-color, #efefef) 8%, transparent); color: var(--fg-color);\n}\n.nkd-ib--on[data-v-f6b248ac] { background: color-mix(in srgb, var(--fg-color, #efefef) 14%, transparent); color: var(--fg-color);\n}\n.nkd-ib[data-v-f6b248ac]:disabled { opacity: 0.35; cursor: not-allowed;\n}\n.nkd-seg[data-v-f6b248ac] { display: flex; padding: 2px; border-radius: 7px; background: color-mix(in srgb, var(--fg-color, #efefef) 7%, transparent); flex-shrink: 0;\n}\n.nkd-seg button[data-v-f6b248ac] { border: 0; background: transparent; color: var(--descrip-text, var(--fg-color)); padding: 2px 9px; border-radius: 5px; font: inherit; cursor: pointer;\n}\n.nkd-seg button.on[data-v-f6b248ac] { background: color-mix(in srgb, var(--fg-color, #efefef) 16%, transparent); color: var(--fg-color);\n}\n.nkd-sc-bar .nkd-select[data-v-f6b248ac], .nkd-sc-bar .nkd-btn[data-v-f6b248ac] { border: 0; background: color-mix(in srgb, var(--fg-color, #efefef) 7%, transparent); border-radius: 6px; padding: 3px 8px;\n}\n.nkd-sc-bar .nkd-select[data-v-f6b248ac]:hover, .nkd-sc-bar .nkd-select[data-v-f6b248ac]:focus { border: 0;\n}'));
       document.head.appendChild(elementStyle);
     }
   } catch (e) {

@@ -298,7 +298,8 @@ comfyApp.registerExtension({
       let barH = 50;
       // Small margin so the node body reaches past the canvas — the canvas renderer
       // reserves the widget row a touch short, which would clip the editor's bottom.
-      const ROW_SAFETY = 8;
+      const ROW_SAFETY = 2;
+      const canvasH = (fallbackW: number) => Math.round((container.clientWidth || fallbackW) * CANVAS_AR);
 
       // ── Register DOM widget ──────────────────────────────────────────
       // IMPORTANT: Do NOT set domWidget.computeSize. v1's _arrangeWidgets
@@ -321,9 +322,9 @@ comfyApp.registerExtension({
           // v1 (DOMWidgetImpl.computeLayoutSize) reads these callbacks to
           // allocate vertical space. All three return the same fixed height
           // so the widget gets exactly the space it needs.
-          getMinHeight: () => Math.round((this.size?.[0] || CANVAS_W) * CANVAS_AR) + barH + ROW_SAFETY,
-          getMaxHeight: () => Math.round((this.size?.[0] || CANVAS_W) * CANVAS_AR) + barH + ROW_SAFETY,
-          getHeight:    () => Math.round((this.size?.[0] || CANVAS_W) * CANVAS_AR) + barH + ROW_SAFETY,
+          getMinHeight: () => canvasH(this.size?.[0] || CANVAS_W) + barH + ROW_SAFETY,
+          getMaxHeight: () => canvasH(this.size?.[0] || CANVAS_W) + barH + ROW_SAFETY,
+          getHeight:    () => canvasH(this.size?.[0] || CANVAS_W) + barH + ROW_SAFETY,
         }
       );
 
@@ -346,7 +347,7 @@ comfyApp.registerExtension({
         // would trigger "Cannot create property '0' on number" at LGN:1788.
         const sz: [number, number] = origComputeSize();
         const width = sz[0] || this.size[0];
-        const needed = Math.round(width * CANVAS_AR) + barH + ROW_SAFETY;
+        const needed = canvasH(width) + barH + ROW_SAFETY;
         if (sz[1] < needed) sz[1] = needed;
         return sz;
       };
@@ -378,6 +379,7 @@ comfyApp.registerExtension({
       // while corner-resizing because the ceil() of the fractional scaled height
       // flipped ±1px each reflow, re-triggering setSize → ResizeObserver. The
       // border-box offsetHeight is an integer and transform-independent.
+      let lastContainerW = 0;
       const remeasureBar = () => {
         const barEl = container.querySelector(".nkd-sc-bar") as HTMLElement | null;
         const measured = barEl ? barEl.offsetHeight : 0;
@@ -385,6 +387,10 @@ comfyApp.registerExtension({
           barH = measured;
           const sz = this.computeSize(this.size[0]);
           this.setSize(sz);
+          this.setDirtyCanvas(true, true);
+        } else if (container.clientWidth > 0 && container.clientWidth !== lastContainerW) {
+          lastContainerW = container.clientWidth;
+          this.setSize([this.size[0], this.computeSize(this.size[0])[1]]);
           this.setDirtyCanvas(true, true);
         }
       };
@@ -403,6 +409,7 @@ comfyApp.registerExtension({
       requestAnimationFrame(() => {
         const barEl = container.querySelector(".nkd-sc-bar") as HTMLElement | null;
         if (barEl) barObserver.observe(barEl);
+        barObserver.observe(container);
       });
 
       // Clean up the Vue app when the node is removed
