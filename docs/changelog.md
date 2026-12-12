@@ -1,5 +1,11 @@
 # Changelog
 
+### v1.6.2 · Compact toolbar
+
+- **Sigmas Curve**: the controls take two rows instead of five. A Smooth/Linear switch, the weight slider and icon buttons sit on top; presets and the step readout below. The usage hint moves to a tooltip
+- The curve, grid, points and controls follow the active ComfyUI theme, so light and custom themes look right
+- The empty strip under the curve is gone
+
 ### v1.6.0 · Sigmas Compare
 
 - New **Sigmas Compare** node: connect two SIGMAS outputs and see both schedules overlaid in one graph. A is solid with circles, B dashed with squares, so they read apart without relying on colour
