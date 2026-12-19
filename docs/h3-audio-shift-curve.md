@@ -35,6 +35,8 @@ Keep the range modest. The far ends of the dial trade coherence for effect, so t
 it as a nudge around a level you already like rather than a way to travel an order of
 magnitude from it.
 
+Example workflow: `example_workflows/NKD Sigmas Curve - H3 Audio Shift.json` is a text to video setup with the curve in place.
+
 ---
 
 [← All 😺NKD Sigmas Curve nodes](../README.md)

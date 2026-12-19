@@ -1,0 +1,199 @@
+{
+  "revision": 0,
+  "last_node_id": 4,
+  "last_link_id": 3,
+  "nodes": [
+    {
+      "id": 1,
+      "type": "MarkdownNote",
+      "pos": [
+        0,
+        0
+      ],
+      "size": [
+        420,
+        330
+      ],
+      "flags": {},
+      "order": 0,
+      "mode": 0,
+      "properties": {},
+      "inputs": [],
+      "outputs": [],
+      "title": "How it works",
+      "widgets_values": [
+        "## Draw a schedule and compare it\n\nNo model needed: press Run and read the graphs.\n\n- **Sigmas Curve** is the schedule you draw. Click to add a point, drag to move it, Shift+click to remove it.\n- The Karras schedule goes into `reference_sigmas`, so it shows behind your curve. Press **Match** to start from it.\n- **Sigmas Compare** draws both in one graph. Solid line is yours, dashed line is Karras.\n\nTo sample with it, connect the `SIGMAS` output to any custom sampler and set `max_sigma` like you would set denoise."
+      ],
+      "widgets_values_named": {
+        "text": "## Draw a schedule and compare it\n\nNo model needed: press Run and read the graphs.\n\n- **Sigmas Curve** is the schedule you draw. Click to add a point, drag to move it, Shift+click to remove it.\n- The Karras schedule goes into `reference_sigmas`, so it shows behind your curve. Press **Match** to start from it.\n- **Sigmas Compare** draws both in one graph. Solid line is yours, dashed line is Karras.\n\nTo sample with it, connect the `SIGMAS` output to any custom sampler and set `max_sigma` like you would set denoise."
+      },
+      "color": "#432",
+      "bgcolor": "#653"
+    },
+    {
+      "id": 2,
+      "type": "KarrasScheduler",
+      "pos": [
+        0,
+        400
+      ],
+      "size": [
+        420,
+        150
+      ],
+      "flags": {},
+      "order": 1,
+      "mode": 0,
+      "properties": {
+        "Node name for S&R": "KarrasScheduler",
+        "cnr_id": "comfy-core"
+      },
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "SIGMAS",
+          "type": "SIGMAS",
+          "links": [
+            1,
+            3
+          ]
+        }
+      ],
+      "widgets_values": [
+        20,
+        1,
+        0.03,
+        7
+      ],
+      "widgets_values_named": {
+        "steps": 20,
+        "sigma_max": 1,
+        "sigma_min": 0.03,
+        "rho": 7
+      }
+    },
+    {
+      "id": 3,
+      "type": "NKDSigmasCurve",
+      "pos": [
+        500,
+        0
+      ],
+      "size": [
+        480,
+        398
+      ],
+      "flags": {},
+      "order": 2,
+      "mode": 0,
+      "properties": {
+        "Node name for S&R": "NKDSigmasCurve",
+        "cnr_id": "nkd-sigmas-curve"
+      },
+      "inputs": [
+        {
+          "name": "reference_sigmas",
+          "shape": 7,
+          "type": "SIGMAS",
+          "link": 1
+        }
+      ],
+      "outputs": [
+        {
+          "name": "SIGMAS",
+          "type": "SIGMAS",
+          "links": [
+            2
+          ]
+        },
+        {
+          "name": "floats",
+          "type": "FLOAT",
+          "links": null
+        }
+      ],
+      "widgets_values": [
+        "{\"points\":[[0,1,1],[0.35,0.9,1],[0.7,0.35,1],[1,0,1]],\"interpolation\":\"smooth\",\"tension\":1,\"endpointsLocked\":true,\"snapToSteps\":false}",
+        20,
+        1,
+        "{\"points\":[[0,1,1],[0.35,0.9,1],[0.7,0.35,1],[1,0,1]],\"interpolation\":\"smooth\",\"tension\":1,\"endpointsLocked\":true,\"snapToSteps\":false}"
+      ],
+      "widgets_values_named": {
+        "curve_data": "{\"points\":[[0,1,1],[0.35,0.9,1],[0.7,0.35,1],[1,0,1]],\"interpolation\":\"smooth\",\"tension\":1,\"endpointsLocked\":true,\"snapToSteps\":false}",
+        "steps": 20,
+        "max_sigma": 1,
+        "sigma_curve_editor": "{\"points\":[[0,1,1],[0.35,0.9,1],[0.7,0.35,1],[1,0,1]],\"interpolation\":\"smooth\",\"tension\":1,\"endpointsLocked\":true,\"snapToSteps\":false}"
+      }
+    },
+    {
+      "id": 4,
+      "type": "NKDSigmasCompare",
+      "pos": [
+        1060,
+        0
+      ],
+      "size": [
+        480,
+        330
+      ],
+      "flags": {},
+      "order": 3,
+      "mode": 0,
+      "properties": {
+        "Node name for S&R": "NKDSigmasCompare",
+        "cnr_id": "nkd-sigmas-curve"
+      },
+      "inputs": [
+        {
+          "name": "sigmas_a",
+          "type": "SIGMAS",
+          "link": 2
+        },
+        {
+          "name": "sigmas_b",
+          "type": "SIGMAS",
+          "link": 3
+        }
+      ],
+      "outputs": [],
+      "widgets_values": [
+        ""
+      ],
+      "widgets_values_named": {
+        "sigmas_compare": ""
+      }
+    }
+  ],
+  "links": [
+    [
+      1,
+      2,
+      0,
+      3,
+      0,
+      "SIGMAS"
+    ],
+    [
+      2,
+      3,
+      0,
+      4,
+      0,
+      "SIGMAS"
+    ],
+    [
+      3,
+      2,
+      0,
+      4,
+      1,
+      "SIGMAS"
+    ]
+  ],
+  "groups": [],
+  "config": {},
+  "extra": {
+    "frontendVersion": "1.62.3"
+  },
+  "version": 0.4
+}

@@ -28,7 +28,7 @@ git clone https://github.com/Nekodificador/ComfyUI-NKD-Sigmas-Curve
 
 No additional Python dependencies required. Restart ComfyUI after installing.
 
-> **Note:** The JavaScript widget (`web/nkd_sigma_curve.js`) is pre-built and ready to use. If you want to modify the Vue source, see [Development](#development) below.
+> **Note:** The JavaScript widget (`web/nkd_sigmas_curve.js`) is pre-built and ready to use. If you want to modify the Vue source, see [Development](#development) below.
 
 ## Requirements
 
@@ -41,9 +41,9 @@ No additional Python dependencies required. Restart ComfyUI after installing.
 The widget is written in **Vue 3 + TypeScript** and bundled with Vite.
 
 ```bash
-cd ComfyUI/custom_nodes/nkd_sigma_curve
+cd ComfyUI/custom_nodes/ComfyUI-NKD-Sigmas-Curve
 npm install
-npm run build   # outputs to web/nkd_sigma_curve.js
+npm run build   # outputs to web/nkd_sigmas_curve.js
 npm run dev     # watch mode
 ```
 

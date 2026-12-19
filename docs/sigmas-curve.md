@@ -35,6 +35,8 @@ https://github.com/user-attachments/assets/41f8b72d-c270-4aa5-ab08-32de1e82d3bb
 - Outputs a standard `SIGMAS` tensor compatible with **all ComfyUI samplers**
 - No extra Python dependencies beyond what ComfyUI already includes
 
+Example workflow: `example_workflows/NKD Sigmas Curve - Draw and Compare.json` draws a curve over a Karras reference and overlays both schedules. It needs no model.
+
 ---
 
 [← All 😺NKD Sigmas Curve nodes](../README.md)

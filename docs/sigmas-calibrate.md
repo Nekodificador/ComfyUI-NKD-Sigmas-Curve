@@ -68,6 +68,8 @@ To see the result or keep editing it, wire the output into **Sigmas Curve**'s
 Few-step distilled models and LoRAs (Lightning, DMD, Turbo) already have their schedule
 baked in and gain little from this.
 
+Example workflow: `example_workflows/NKD Sigmas Curve - Calibrate and Equalize.json` calibrates Z-Image, samples with the result and compares it with the standard schedule.
+
 ---
 
 [← All 😺NKD Sigmas Curve nodes](../README.md)
