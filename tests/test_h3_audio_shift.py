@@ -1,6 +1,6 @@
 """Self-check for the H3 audio shift curve.
 
-Run from the ComfyUI root so `comfy` and `server` are importable:
+Run from the ComfyUI root so `comfy` is importable:
 
     python custom_nodes/ComfyUI-NKD-Sigmas-Curve/tests/test_h3_audio_shift.py
 """
@@ -15,18 +15,9 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 
 def _load():
-    """Import both modules without running the package __init__.
-
-    nkd_sigma_curve registers its preset routes at import time, which needs a
-    live PromptServer; stub it so the maths can be exercised headless.
-    """
-    # custom_nodes/<pkg>/ -> the ComfyUI root, so `comfy` and `server` resolve
+    """Import both modules without running the package __init__."""
+    # custom_nodes/<pkg>/ -> the ComfyUI root, so `comfy` resolves
     sys.path.insert(0, os.path.dirname(os.path.dirname(ROOT)))
-    import server
-    deco = lambda *a, **k: (lambda f: f)  # noqa: E731
-    if getattr(server.PromptServer, "instance", None) is None:
-        server.PromptServer.instance = types.SimpleNamespace(
-            routes=types.SimpleNamespace(get=deco, post=deco, delete=deco, put=deco, route=deco))
 
     pkg = types.ModuleType("nkdsc")
     pkg.__path__ = [ROOT]

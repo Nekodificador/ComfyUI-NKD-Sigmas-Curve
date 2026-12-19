@@ -6,14 +6,11 @@ extension, and exposes the legacy NODE_CLASS_MAPPINGS required for
 custom_nodes/ discovery.
 """
 
-import os
-import nodes
+import folder_paths
 
-# Register web assets so ComfyUI serves our JS extension
-_web_dir = os.path.join(os.path.dirname(os.path.realpath(__file__)), "web")
-nodes.EXTENSION_WEB_DIRS["nkd_sigmas_curve"] = _web_dir
+WEB_DIRECTORY = "./web"
 
-from .nkd_sigma_curve import NODE_CLASS_MAPPINGS, NODE_DISPLAY_NAME_MAPPINGS  # noqa: E402
+from .nkd_sigma_curve import NODE_CLASS_MAPPINGS, NODE_DISPLAY_NAME_MAPPINGS, migrate_presets  # noqa: E402
 from .nkd_h3_audio_shift import NKDH3AudioShiftCurve  # noqa: E402
 
 NODE_CLASS_MAPPINGS["NKDH3AudioShiftCurve"] = NKDH3AudioShiftCurve
@@ -31,4 +28,6 @@ from .nkd_sigmas_compare import NKDSigmasCompare  # noqa: E402
 NODE_CLASS_MAPPINGS["NKDSigmasCompare"] = NKDSigmasCompare
 NODE_DISPLAY_NAME_MAPPINGS["NKDSigmasCompare"] = "😺NKD Sigmas Compare"
 
-__all__ = ["NODE_CLASS_MAPPINGS", "NODE_DISPLAY_NAME_MAPPINGS"]
+migrate_presets(folder_paths.get_user_directory())
+
+__all__ = ["NODE_CLASS_MAPPINGS", "NODE_DISPLAY_NAME_MAPPINGS", "WEB_DIRECTORY"]

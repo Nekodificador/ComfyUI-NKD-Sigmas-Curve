@@ -40,6 +40,7 @@
 
 import { ref, computed, onMounted, onBeforeUnmount, watch } from "vue";
 import { api } from "../../scripts/api.js";
+import { presetStore } from "./presetStore";
 
 const ICONS = {
   lock: '<rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>',
@@ -119,7 +120,6 @@ const props = defineProps<{
   stepsWidget?:       { value: number } | null;
   maxSigmaWidget?:    { value: number } | null;
   refSigmasWidget?:   { value: number[] | null } | null;
-  onFetchReference?:  () => void;
   // Axis presentation. Defaults reproduce the sigma editor exactly; the H3
   // audio-shift node overrides them to read as shift values over progress.
   yMinWidget?:        { value: number } | null;   // y=0 maps here (default 0)
@@ -156,7 +156,7 @@ const referenceConnected = ref(false);           // true as soon as a link is wi
 const referenceSigmas    = ref<number[] | null>(null);
 const showReference      = ref(false);
 
-// Presets — fetched from /nkd_sigma_curve/presets on mount
+// Presets — read from the user's ComfyUI storage on mount
 type Preset = {
   name: string;
   points: Point[];
@@ -164,6 +164,7 @@ type Preset = {
   tension: number;
   endpointsLocked: boolean;
 };
+const presets        = presetStore<Preset>((r, o) => api.fetchApi(r, o), "nkd_sigma_curve_presets.json");
 const userPresets    = ref<Preset[]>([]);
 const selectedPreset = ref<string>("");           // "" or preset name
 
@@ -801,11 +802,12 @@ function deserialise(json: string): void {
         return [x, y, w] as Point;
       });
       points.value.sort((a, b) => a[0] - b[0]);
-      // X is always pinned. Y is only forced to default (1 / 0) when locked.
+      // X is always pinned. Y is only forced to default (1 / 0) when locked, and
+      // only on sigma schedules: an audio shift curve can start and end anywhere.
       points.value[0][0] = 0;
       const last = points.value.length - 1;
       points.value[last][0] = 1;
-      if (endpointsLocked.value) {
+      if (endpointsLocked.value && !props.yMinWidget) {
         points.value[0][1]    = 1;
         points.value[last][1] = 0;
       }
@@ -895,14 +897,7 @@ function reducePoints(): void {
 // ── Presets ───────────────────────────────────────────────────────────────────
 
 async function loadPresets(): Promise<void> {
-  try {
-    const res = await fetch("/nkd_sigma_curve/presets");
-    if (!res.ok) return;
-    const data = await res.json();
-    if (Array.isArray(data.user)) userPresets.value = data.user;
-  } catch {
-    // Endpoint not available — leave the dropdown empty.
-  }
+  userPresets.value = await presets.list();
 }
 
 function applyPreset(p: Preset): void {
@@ -936,6 +931,12 @@ async function saveCurrentAsPreset(): Promise<void> {
     window.alert("Invalid name. Use letters, numbers, spaces, or - _ ( ) .");
     return;
   }
+  try {
+    await loadPresets();  // another node or tab may have saved meanwhile
+  } catch (e) {
+    window.alert(`Save failed: ${e}`);
+    return;
+  }
   const exists = userPresets.value.some(p => p.name.toLowerCase() === name.toLowerCase());
   if (exists && !window.confirm(`Overwrite existing preset "${name}"?`)) return;
 
@@ -947,16 +948,7 @@ async function saveCurrentAsPreset(): Promise<void> {
     endpointsLocked: endpointsLocked.value,
   };
   try {
-    const res = await fetch("/nkd_sigma_curve/presets", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(payload),
-    });
-    if (!res.ok) {
-      const err = await res.json().catch(() => ({}));
-      window.alert(`Save failed: ${err.error ?? res.statusText}`);
-      return;
-    }
+    await presets.save(payload);
     await loadPresets();
     selectedPreset.value = name;
   } catch (e) {
@@ -969,14 +961,7 @@ async function deleteSelectedPreset(): Promise<void> {
   if (!name) return;
   if (!window.confirm(`Delete preset "${name}"?`)) return;
   try {
-    const res = await fetch(`/nkd_sigma_curve/presets/${encodeURIComponent(name)}`, {
-      method: "DELETE",
-    });
-    if (!res.ok) {
-      const err = await res.json().catch(() => ({}));
-      window.alert(`Delete failed: ${err.error ?? res.statusText}`);
-      return;
-    }
+    await presets.remove(name);
     await loadPresets();
     selectedPreset.value = "";
   } catch (e) {
@@ -1129,7 +1114,7 @@ onMounted(() => {
   api.addEventListener("execution_interrupted", clearProgress);
 
   // Fetch presets in the background; the dropdown stays empty until they arrive.
-  loadPresets();
+  loadPresets().catch(e => console.warn("[NKD Sigmas Curve] Presets not loaded:", e));
 });
 </script>
 

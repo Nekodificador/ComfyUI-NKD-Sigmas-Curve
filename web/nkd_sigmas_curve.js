@@ -6389,6 +6389,42 @@ function normalizeContainer(container) {
   }
   return container;
 }
+const same = (a, b) => String(a == null ? void 0 : a.name).toLowerCase() === b.toLowerCase();
+function presetStore(fetchApi, file) {
+  const url = `/userdata/${encodeURIComponent(file)}`;
+  async function read() {
+    const res = await fetchApi(url, { cache: "no-store" });
+    if (res.status === 404) return null;
+    if (!res.ok) throw new Error(`could not read the saved presets (${res.status})`);
+    const data = await res.json().catch(() => null);
+    if (!Array.isArray(data)) throw new Error("the saved presets file is not readable");
+    return data;
+  }
+  async function write(all, overwrite) {
+    const res = await fetchApi(`${url}?overwrite=${overwrite}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(all, null, 2)
+    });
+    if (!res.ok) throw new Error(res.statusText || String(res.status));
+  }
+  async function list() {
+    return (await read() ?? []).filter((p2) => p2 && typeof p2.name === "string");
+  }
+  async function save(preset) {
+    const stored = await read();
+    const all = stored ?? [];
+    const i = all.findIndex((p2) => same(p2, preset.name));
+    if (i >= 0) all[i] = preset;
+    else all.push(preset);
+    await write(all, stored !== null);
+  }
+  async function remove2(name) {
+    const stored = await read();
+    if (stored) await write(stored.filter((p2) => !same(p2, name)), true);
+  }
+  return { list, save, remove: remove2 };
+}
 const _hoisted_1 = { class: "nkd-root" };
 const _hoisted_2 = {
   class: "nkd-sc-bar",
@@ -6441,7 +6477,6 @@ const _sfc_main = /* @__PURE__ */ defineComponent({
     stepsWidget: {},
     maxSigmaWidget: {},
     refSigmasWidget: {},
-    onFetchReference: { type: Function },
     yMinWidget: {},
     yLabel: {},
     xUnit: {}
@@ -6542,6 +6577,7 @@ const _sfc_main = /* @__PURE__ */ defineComponent({
     const referenceConnected = /* @__PURE__ */ ref(false);
     const referenceSigmas = /* @__PURE__ */ ref(null);
     const showReference = /* @__PURE__ */ ref(false);
+    const presets = presetStore((r, o) => api.fetchApi(r, o), "nkd_sigma_curve_presets.json");
     const userPresets = /* @__PURE__ */ ref([]);
     const selectedPreset = /* @__PURE__ */ ref("");
     const extSteps = computed(() => {
@@ -7093,7 +7129,7 @@ const _sfc_main = /* @__PURE__ */ defineComponent({
           points.value[0][0] = 0;
           const last = points.value.length - 1;
           points.value[last][0] = 1;
-          if (endpointsLocked.value) {
+          if (endpointsLocked.value && !props.yMinWidget) {
             points.value[0][1] = 1;
             points.value[last][1] = 0;
           }
@@ -7167,13 +7203,7 @@ const _sfc_main = /* @__PURE__ */ defineComponent({
       emit2();
     }
     async function loadPresets() {
-      try {
-        const res = await fetch("/nkd_sigma_curve/presets");
-        if (!res.ok) return;
-        const data = await res.json();
-        if (Array.isArray(data.user)) userPresets.value = data.user;
-      } catch {
-      }
+      userPresets.value = await presets.list();
     }
     function applyPreset(p2) {
       if (!Array.isArray(p2.points) || p2.points.length < 2) return;
@@ -7206,6 +7236,12 @@ const _sfc_main = /* @__PURE__ */ defineComponent({
         window.alert("Invalid name. Use letters, numbers, spaces, or - _ ( ) .");
         return;
       }
+      try {
+        await loadPresets();
+      } catch (e) {
+        window.alert(`Save failed: ${e}`);
+        return;
+      }
       const exists = userPresets.value.some((p2) => p2.name.toLowerCase() === name.toLowerCase());
       if (exists && !window.confirm(`Overwrite existing preset "${name}"?`)) return;
       const payload = {
@@ -7216,16 +7252,7 @@ const _sfc_main = /* @__PURE__ */ defineComponent({
         endpointsLocked: endpointsLocked.value
       };
       try {
-        const res = await fetch("/nkd_sigma_curve/presets", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(payload)
-        });
-        if (!res.ok) {
-          const err = await res.json().catch(() => ({}));
-          window.alert(`Save failed: ${err.error ?? res.statusText}`);
-          return;
-        }
+        await presets.save(payload);
         await loadPresets();
         selectedPreset.value = name;
       } catch (e) {
@@ -7237,14 +7264,7 @@ const _sfc_main = /* @__PURE__ */ defineComponent({
       if (!name) return;
       if (!window.confirm(`Delete preset "${name}"?`)) return;
       try {
-        const res = await fetch(`/nkd_sigma_curve/presets/${encodeURIComponent(name)}`, {
-          method: "DELETE"
-        });
-        if (!res.ok) {
-          const err = await res.json().catch(() => ({}));
-          window.alert(`Delete failed: ${err.error ?? res.statusText}`);
-          return;
-        }
+        await presets.remove(name);
         await loadPresets();
         selectedPreset.value = "";
       } catch (e) {
@@ -7364,7 +7384,7 @@ const _sfc_main = /* @__PURE__ */ defineComponent({
       api.addEventListener("execution_success", clearProgress);
       api.addEventListener("execution_error", clearProgress);
       api.addEventListener("execution_interrupted", clearProgress);
-      loadPresets();
+      loadPresets().catch((e) => console.warn("[NKD Sigmas Curve] Presets not loaded:", e));
     });
     return (_ctx, _cache) => {
       return openBlock(), createElementBlock("div", _hoisted_1, [
@@ -7581,7 +7601,7 @@ const _export_sfc = (sfc, props) => {
   }
   return target;
 };
-const SigmaCurveWidget = /* @__PURE__ */ _export_sfc(_sfc_main, [["__scopeId", "data-v-f6b248ac"]]);
+const SigmaCurveWidget = /* @__PURE__ */ _export_sfc(_sfc_main, [["__scopeId", "data-v-5f1eb5a0"]]);
 const NODE_NAME = "NKDSigmasCompare";
 const W = 400, H = 220, AR = H / W;
 const PAD = { l: 44, r: 12, t: 12, b: 24 };
@@ -7807,10 +7827,10 @@ app.registerExtension({
         maxSigmaWidget: maxSigmaProxy,
         yMinWidget: opts.minWidget ? minProxy : null,
         yLabel: opts.yLabel,
-        xUnit: opts.stepsWidget ? "steps" : "progress",
-        onFetchReference: opts.hasReference ? () => fetchReference() : void 0
+        xUnit: opts.stepsWidget ? "steps" : "progress"
       });
       const instance = vueApp.mount(container);
+      if (curveDataWidget == null ? void 0 : curveDataWidget.value) instance.deserialise(curveDataWidget.value);
       const self2 = this;
       function onExecuted(e) {
         var _a2, _b2;
@@ -7822,15 +7842,6 @@ app.registerExtension({
         if (Array.isArray(refVals) && refVals.length > 0) {
           (_b2 = instance.setReferenceSigmas) == null ? void 0 : _b2.call(instance, refVals.flat().map(Number));
         }
-      }
-      function fetchReference() {
-        var _a2;
-        const refInput = (_a2 = self2.inputs) == null ? void 0 : _a2.find((inp) => inp.name === "reference_sigmas");
-        if (!(refInput == null ? void 0 : refInput.link)) return;
-        const linksMap = app.graph.links;
-        const link = linksMap instanceof Map ? linksMap.get(refInput.link) : linksMap[refInput.link];
-        if (!link) return;
-        app.queuePrompt(0, 1, [self2.id]);
       }
       if (opts.hasReference) {
         api.addEventListener("executed", onExecuted);
@@ -7911,10 +7922,9 @@ app.registerExtension({
         container,
         {
           getValue: () => instance.serialise(),
-          setValue: (val) => {
-            instance.deserialise(val);
-            if (curveDataWidget) curveDataWidget.value = val;
-          },
+          // curve_data is the source of truth (onConfigure loads it into the editor).
+          // Never write it from here: older workflows can hold a wrong editor copy.
+          setValue: (val) => instance.deserialise(val),
           serialize: false,
           hideOnZoom: false,
           // v1 (DOMWidgetImpl.computeLayoutSize) reads these callbacks to
@@ -8005,7 +8015,7 @@ app.registerExtension({
   try {
     if (typeof document != "undefined") {
       var elementStyle = document.createElement("style");
-      elementStyle.appendChild(document.createTextNode('/* ── Root — shared visual language with Relight / Lens Blur ─────────────── */\n.nkd-root[data-v-f6b248ac] {\r\n  display: flex;\r\n  flex-direction: column;\r\n  height: 100%;\r\n  background: var(--comfy-menu-bg, #111318);\r\n  overflow: hidden;\r\n  border-radius: 8px;\r\n  font-family: var(--font-family, "Inter", sans-serif);\r\n  font-size: 11px;\r\n  color: var(--fg-color, #c8d0e0);\r\n  user-select: none;\n}\r\n/* Universal border-box inside the widget — prevents fixed-width children\r\n   from overflowing the node and "bleeding" past its border. */\n.nkd-root[data-v-f6b248ac], .nkd-root[data-v-f6b248ac] *, .nkd-root[data-v-f6b248ac] *::before, .nkd-root[data-v-f6b248ac] *::after {\r\n  box-sizing: border-box;\n}\r\n\r\n/* ── Controls bar (single container, internal row separators) ──────────── */\n.nkd-sc-bar[data-v-f6b248ac] {\r\n  display: flex;\r\n  flex-direction: column;\r\n  background: var(--comfy-menu-bg, #1a1c22);\r\n  border-bottom: 1px solid var(--border-color, #2a2d36);\r\n  min-width: 0;\n}\n.nkd-row[data-v-f6b248ac] {\r\n  display: flex;\r\n  align-items: center;\r\n  gap: 6px;\r\n  flex-wrap: nowrap;\r\n  overflow: hidden;\r\n  min-width: 0;\n}\n.nkd-row[data-v-f6b248ac] { padding: 0;\n}\n.nkd-select--preset[data-v-f6b248ac] { flex: 1 1 auto; min-width: 0; max-width: 240px;\n}\r\n\r\n\r\n/* ── Select (themed to ComfyUI) ─────────────────────────────────────────── */\n.nkd-select[data-v-f6b248ac] {\r\n  font-size: 11px;\r\n  background: var(--comfy-input-bg, #252830);\r\n  border: 1px solid var(--border-color, #3a3d46);\r\n  color: var(--input-text, #c8d0e0);\r\n  border-radius: 5px;\r\n  padding: 2px 6px;\r\n  cursor: pointer;\r\n  outline: none;\r\n  transition: border-color 0.12s;\n}\n.nkd-select[data-v-f6b248ac]:hover,\r\n.nkd-select[data-v-f6b248ac]:focus { border-color: var(--p-primary-color, #4ab4ff);\n}\n.nkd-divider[data-v-f6b248ac] {\r\n  width: 1px; height: 14px;\r\n  background: var(--border-color, rgba(255,255,255,0.12));\r\n  margin: 0 2px;\r\n  flex-shrink: 0;\n}\n.nkd-group[data-v-f6b248ac] {\r\n  display: flex;\r\n  align-items: center;\r\n  gap: 6px;\r\n  min-width: 0;\n}\r\n\r\n/* ── Slider (matches .rl-range / .lb-range in the other NKD nodes) ──────── */\n.nkd-slider[data-v-f6b248ac] {\r\n  width: 80px;\r\n  height: 14px;\r\n  margin: 0;\r\n  background: transparent;\r\n  cursor: pointer;\r\n  flex-shrink: 0;\r\n  -webkit-appearance: none;\r\n  appearance: none;\n}\n.nkd-slider[data-v-f6b248ac]::-webkit-slider-runnable-track {\r\n  height: 5px;\r\n  border-radius: 3px;\r\n  background: linear-gradient(\r\n    to right,\r\n    var(--fg-color, #efefef) 0 var(--nkd-fill, 0%),\r\n    color-mix(in srgb, var(--fg-color, #efefef) 16%, transparent) var(--nkd-fill, 0%) 100%\r\n  );\n}\n.nkd-slider[data-v-f6b248ac]::-webkit-slider-thumb {\r\n  -webkit-appearance: none;\r\n  appearance: none;\r\n  margin-top: -4px;\r\n  width: 13px;\r\n  height: 13px;\r\n  border-radius: 50%;\r\n  background: var(--fg-color, #e5e7eb);\r\n  border: 1px solid var(--border-color, #1f2937);\r\n  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.4);\n}\n.nkd-slider[data-v-f6b248ac]::-moz-range-track {\r\n  height: 5px;\r\n  border-radius: 3px;\r\n  background: color-mix(in srgb, var(--fg-color, #efefef) 16%, transparent);\n}\n.nkd-slider[data-v-f6b248ac]::-moz-range-progress {\r\n  height: 5px;\r\n  border-radius: 3px;\r\n  background: var(--fg-color, #efefef);\n}\n.nkd-slider[data-v-f6b248ac]::-moz-range-thumb {\r\n  width: 13px;\r\n  height: 13px;\r\n  border-radius: 50%;\r\n  background: var(--fg-color, #e5e7eb);\r\n  border: 1px solid var(--border-color, #1f2937);\n}\n.nkd-mono[data-v-f6b248ac] {\r\n  font-size: 10px;\r\n  font-family: monospace;\r\n  color: var(--fg-color, #cbd5e1);\r\n  min-width: 28px;\r\n  font-variant-numeric: tabular-nums;\r\n  flex-shrink: 0;\n}\n.nkd-spacer[data-v-f6b248ac] { flex: 1; min-width: 4px;\n}\r\n\r\n/* ── Unified button (matches .rl-btn) ───────────────────────────────────── */\n.nkd-btn[data-v-f6b248ac] {\r\n  font-size: 11px;\r\n  font-family: var(--font-family, sans-serif);\r\n  background: var(--comfy-input-bg, #252830);\r\n  border: 1px solid var(--border-color, #3a3d46);\r\n  color: var(--input-text, rgba(255,255,255,0.65));\r\n  border-radius: 5px;\r\n  padding: 2px 8px;\r\n  cursor: pointer;\r\n  line-height: 1.5;\r\n  white-space: nowrap;\r\n  flex-shrink: 0;\r\n  transition: border-color 0.12s, color 0.12s, background 0.12s;\n}\n.nkd-btn[data-v-f6b248ac]:hover:not(:disabled) {\r\n  border-color: var(--p-primary-color, #4ab4ff);\r\n  color: var(--fg-color, rgba(255,255,255,0.95));\n}\n.nkd-btn--active[data-v-f6b248ac] {\r\n  border-color: var(--p-primary-color, #4ab4ff);\r\n  color: var(--p-primary-color, #4ab4ff);\n}\n.nkd-btn[data-v-f6b248ac]:disabled,\r\n.nkd-btn--disabled[data-v-f6b248ac] {\r\n  opacity: 0.35;\r\n  cursor: not-allowed;\n}\n.nkd-info[data-v-f6b248ac] {\r\n  font-size: 10px;\r\n  font-family: monospace;\r\n  color: var(--descrip-text, rgba(180,210,255,0.65));\r\n  white-space: nowrap;\r\n  font-variant-numeric: tabular-nums;\n}\r\n\r\n\r\n/* Canvas */\n.nkd-canvas[data-v-f6b248ac] {\r\n  display: block;\r\n  width: 100%;\r\n  height: auto;\r\n  cursor: crosshair;\r\n  background: var(--comfy-input-bg, #111318);\n}\n.nkd-sc-bar[data-v-f6b248ac] { gap: 4px; padding: 6px 8px; border-bottom: 0; background: transparent;\n}\n.nkd-sc-bar .nkd-row[data-v-f6b248ac] { overflow: visible; min-height: 24px;\n}\n.nkd-ic[data-v-f6b248ac] { width: 14px; height: 14px; display: block;\n}\n.nkd-ib[data-v-f6b248ac] { width: 24px; height: 24px; padding: 0; display: flex; align-items: center; justify-content: center; border: 0; border-radius: 6px; background: transparent; color: var(--input-text, var(--fg-color)); cursor: pointer; flex-shrink: 0;\n}\n.nkd-ib[data-v-f6b248ac]:hover:not(:disabled) { background: color-mix(in srgb, var(--fg-color, #efefef) 8%, transparent); color: var(--fg-color);\n}\n.nkd-ib--on[data-v-f6b248ac] { background: color-mix(in srgb, var(--fg-color, #efefef) 14%, transparent); color: var(--fg-color);\n}\n.nkd-ib[data-v-f6b248ac]:disabled { opacity: 0.35; cursor: not-allowed;\n}\n.nkd-seg[data-v-f6b248ac] { display: flex; padding: 2px; border-radius: 7px; background: color-mix(in srgb, var(--fg-color, #efefef) 7%, transparent); flex-shrink: 0;\n}\n.nkd-seg button[data-v-f6b248ac] { border: 0; background: transparent; color: var(--descrip-text, var(--fg-color)); padding: 2px 9px; border-radius: 5px; font: inherit; cursor: pointer;\n}\n.nkd-seg button.on[data-v-f6b248ac] { background: color-mix(in srgb, var(--fg-color, #efefef) 16%, transparent); color: var(--fg-color);\n}\n.nkd-sc-bar .nkd-select[data-v-f6b248ac], .nkd-sc-bar .nkd-btn[data-v-f6b248ac] { border: 0; background: color-mix(in srgb, var(--fg-color, #efefef) 7%, transparent); border-radius: 6px; padding: 3px 8px;\n}\n.nkd-sc-bar .nkd-select[data-v-f6b248ac]:hover, .nkd-sc-bar .nkd-select[data-v-f6b248ac]:focus { border: 0;\n}'));
+      elementStyle.appendChild(document.createTextNode('/* ── Root — shared visual language with Relight / Lens Blur ─────────────── */\n.nkd-root[data-v-5f1eb5a0] {\r\n  display: flex;\r\n  flex-direction: column;\r\n  height: 100%;\r\n  background: var(--comfy-menu-bg, #111318);\r\n  overflow: hidden;\r\n  border-radius: 8px;\r\n  font-family: var(--font-family, "Inter", sans-serif);\r\n  font-size: 11px;\r\n  color: var(--fg-color, #c8d0e0);\r\n  user-select: none;\n}\r\n/* Universal border-box inside the widget — prevents fixed-width children\r\n   from overflowing the node and "bleeding" past its border. */\n.nkd-root[data-v-5f1eb5a0], .nkd-root[data-v-5f1eb5a0] *, .nkd-root[data-v-5f1eb5a0] *::before, .nkd-root[data-v-5f1eb5a0] *::after {\r\n  box-sizing: border-box;\n}\r\n\r\n/* ── Controls bar (single container, internal row separators) ──────────── */\n.nkd-sc-bar[data-v-5f1eb5a0] {\r\n  display: flex;\r\n  flex-direction: column;\r\n  background: var(--comfy-menu-bg, #1a1c22);\r\n  border-bottom: 1px solid var(--border-color, #2a2d36);\r\n  min-width: 0;\n}\n.nkd-row[data-v-5f1eb5a0] {\r\n  display: flex;\r\n  align-items: center;\r\n  gap: 6px;\r\n  flex-wrap: nowrap;\r\n  overflow: hidden;\r\n  min-width: 0;\n}\n.nkd-row[data-v-5f1eb5a0] { padding: 0;\n}\n.nkd-select--preset[data-v-5f1eb5a0] { flex: 1 1 auto; min-width: 0; max-width: 240px;\n}\r\n\r\n\r\n/* ── Select (themed to ComfyUI) ─────────────────────────────────────────── */\n.nkd-select[data-v-5f1eb5a0] {\r\n  font-size: 11px;\r\n  background: var(--comfy-input-bg, #252830);\r\n  border: 1px solid var(--border-color, #3a3d46);\r\n  color: var(--input-text, #c8d0e0);\r\n  border-radius: 5px;\r\n  padding: 2px 6px;\r\n  cursor: pointer;\r\n  outline: none;\r\n  transition: border-color 0.12s;\n}\n.nkd-select[data-v-5f1eb5a0]:hover,\r\n.nkd-select[data-v-5f1eb5a0]:focus { border-color: var(--p-primary-color, #4ab4ff);\n}\n.nkd-divider[data-v-5f1eb5a0] {\r\n  width: 1px; height: 14px;\r\n  background: var(--border-color, rgba(255,255,255,0.12));\r\n  margin: 0 2px;\r\n  flex-shrink: 0;\n}\n.nkd-group[data-v-5f1eb5a0] {\r\n  display: flex;\r\n  align-items: center;\r\n  gap: 6px;\r\n  min-width: 0;\n}\r\n\r\n/* ── Slider (matches .rl-range / .lb-range in the other NKD nodes) ──────── */\n.nkd-slider[data-v-5f1eb5a0] {\r\n  width: 80px;\r\n  height: 14px;\r\n  margin: 0;\r\n  background: transparent;\r\n  cursor: pointer;\r\n  flex-shrink: 0;\r\n  -webkit-appearance: none;\r\n  appearance: none;\n}\n.nkd-slider[data-v-5f1eb5a0]::-webkit-slider-runnable-track {\r\n  height: 5px;\r\n  border-radius: 3px;\r\n  background: linear-gradient(\r\n    to right,\r\n    var(--fg-color, #efefef) 0 var(--nkd-fill, 0%),\r\n    color-mix(in srgb, var(--fg-color, #efefef) 16%, transparent) var(--nkd-fill, 0%) 100%\r\n  );\n}\n.nkd-slider[data-v-5f1eb5a0]::-webkit-slider-thumb {\r\n  -webkit-appearance: none;\r\n  appearance: none;\r\n  margin-top: -4px;\r\n  width: 13px;\r\n  height: 13px;\r\n  border-radius: 50%;\r\n  background: var(--fg-color, #e5e7eb);\r\n  border: 1px solid var(--border-color, #1f2937);\r\n  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.4);\n}\n.nkd-slider[data-v-5f1eb5a0]::-moz-range-track {\r\n  height: 5px;\r\n  border-radius: 3px;\r\n  background: color-mix(in srgb, var(--fg-color, #efefef) 16%, transparent);\n}\n.nkd-slider[data-v-5f1eb5a0]::-moz-range-progress {\r\n  height: 5px;\r\n  border-radius: 3px;\r\n  background: var(--fg-color, #efefef);\n}\n.nkd-slider[data-v-5f1eb5a0]::-moz-range-thumb {\r\n  width: 13px;\r\n  height: 13px;\r\n  border-radius: 50%;\r\n  background: var(--fg-color, #e5e7eb);\r\n  border: 1px solid var(--border-color, #1f2937);\n}\n.nkd-mono[data-v-5f1eb5a0] {\r\n  font-size: 10px;\r\n  font-family: monospace;\r\n  color: var(--fg-color, #cbd5e1);\r\n  min-width: 28px;\r\n  font-variant-numeric: tabular-nums;\r\n  flex-shrink: 0;\n}\n.nkd-spacer[data-v-5f1eb5a0] { flex: 1; min-width: 4px;\n}\r\n\r\n/* ── Unified button (matches .rl-btn) ───────────────────────────────────── */\n.nkd-btn[data-v-5f1eb5a0] {\r\n  font-size: 11px;\r\n  font-family: var(--font-family, sans-serif);\r\n  background: var(--comfy-input-bg, #252830);\r\n  border: 1px solid var(--border-color, #3a3d46);\r\n  color: var(--input-text, rgba(255,255,255,0.65));\r\n  border-radius: 5px;\r\n  padding: 2px 8px;\r\n  cursor: pointer;\r\n  line-height: 1.5;\r\n  white-space: nowrap;\r\n  flex-shrink: 0;\r\n  transition: border-color 0.12s, color 0.12s, background 0.12s;\n}\n.nkd-btn[data-v-5f1eb5a0]:hover:not(:disabled) {\r\n  border-color: var(--p-primary-color, #4ab4ff);\r\n  color: var(--fg-color, rgba(255,255,255,0.95));\n}\n.nkd-btn--active[data-v-5f1eb5a0] {\r\n  border-color: var(--p-primary-color, #4ab4ff);\r\n  color: var(--p-primary-color, #4ab4ff);\n}\n.nkd-btn[data-v-5f1eb5a0]:disabled,\r\n.nkd-btn--disabled[data-v-5f1eb5a0] {\r\n  opacity: 0.35;\r\n  cursor: not-allowed;\n}\n.nkd-info[data-v-5f1eb5a0] {\r\n  font-size: 10px;\r\n  font-family: monospace;\r\n  color: var(--descrip-text, rgba(180,210,255,0.65));\r\n  white-space: nowrap;\r\n  font-variant-numeric: tabular-nums;\n}\r\n\r\n\r\n/* Canvas */\n.nkd-canvas[data-v-5f1eb5a0] {\r\n  display: block;\r\n  width: 100%;\r\n  height: auto;\r\n  cursor: crosshair;\r\n  background: var(--comfy-input-bg, #111318);\n}\n.nkd-sc-bar[data-v-5f1eb5a0] { gap: 4px; padding: 6px 8px; border-bottom: 0; background: transparent;\n}\n.nkd-sc-bar .nkd-row[data-v-5f1eb5a0] { overflow: visible; min-height: 24px;\n}\n.nkd-ic[data-v-5f1eb5a0] { width: 14px; height: 14px; display: block;\n}\n.nkd-ib[data-v-5f1eb5a0] { width: 24px; height: 24px; padding: 0; display: flex; align-items: center; justify-content: center; border: 0; border-radius: 6px; background: transparent; color: var(--input-text, var(--fg-color)); cursor: pointer; flex-shrink: 0;\n}\n.nkd-ib[data-v-5f1eb5a0]:hover:not(:disabled) { background: color-mix(in srgb, var(--fg-color, #efefef) 8%, transparent); color: var(--fg-color);\n}\n.nkd-ib--on[data-v-5f1eb5a0] { background: color-mix(in srgb, var(--fg-color, #efefef) 14%, transparent); color: var(--fg-color);\n}\n.nkd-ib[data-v-5f1eb5a0]:disabled { opacity: 0.35; cursor: not-allowed;\n}\n.nkd-seg[data-v-5f1eb5a0] { display: flex; padding: 2px; border-radius: 7px; background: color-mix(in srgb, var(--fg-color, #efefef) 7%, transparent); flex-shrink: 0;\n}\n.nkd-seg button[data-v-5f1eb5a0] { border: 0; background: transparent; color: var(--descrip-text, var(--fg-color)); padding: 2px 9px; border-radius: 5px; font: inherit; cursor: pointer;\n}\n.nkd-seg button.on[data-v-5f1eb5a0] { background: color-mix(in srgb, var(--fg-color, #efefef) 16%, transparent); color: var(--fg-color);\n}\n.nkd-sc-bar .nkd-select[data-v-5f1eb5a0], .nkd-sc-bar .nkd-btn[data-v-5f1eb5a0] { border: 0; background: color-mix(in srgb, var(--fg-color, #efefef) 7%, transparent); border-radius: 6px; padding: 3px 8px;\n}\n.nkd-sc-bar .nkd-select[data-v-5f1eb5a0]:hover, .nkd-sc-bar .nkd-select[data-v-5f1eb5a0]:focus { border: 0;\n}'));
       document.head.appendChild(elementStyle);
     }
   } catch (e) {

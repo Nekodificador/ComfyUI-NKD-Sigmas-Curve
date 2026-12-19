@@ -156,12 +156,13 @@ comfyApp.registerExtension({
         yMinWidget:        opts.minWidget ? minProxy : null,
         yLabel:            opts.yLabel,
         xUnit:             opts.stepsWidget ? "steps" : "progress",
-        onFetchReference:  opts.hasReference ? () => fetchReference() : undefined,
       });
 
       const instance = vueApp.mount(container) as InstanceType<
         typeof SigmaCurveWidget
       >;
+      // Each node type has its own default curve: show it, not the component's.
+      if (curveDataWidget?.value) instance.deserialise(curveDataWidget.value);
 
       // ── Reference sigmas: read from the connected node's output ─────
       // When a SIGMAS source is connected to our reference_sigmas input,
@@ -184,19 +185,6 @@ comfyApp.registerExtension({
         if (Array.isArray(refVals) && refVals.length > 0) {
           instance.setReferenceSigmas?.(refVals.flat().map(Number));
         }
-      }
-
-      function fetchReference(): void {
-        const refInput = self.inputs?.find((inp: any) => inp.name === "reference_sigmas");
-        if (!refInput?.link) return;
-        const linksMap = comfyApp.graph.links;
-        const link = (linksMap instanceof Map)
-          ? linksMap.get(refInput.link)
-          : linksMap[refInput.link];
-        if (!link) return;
-        // Queue only our own node as the target — ComfyUI will walk upstream
-        // dependencies automatically to satisfy the reference_sigmas input.
-        comfyApp.queuePrompt(0, 1, [self.id]);
       }
 
       if (opts.hasReference) {
@@ -313,10 +301,9 @@ comfyApp.registerExtension({
         container,
         {
           getValue: (): string => instance.serialise(),
-          setValue: (val: string): void => {
-            instance.deserialise(val);
-            if (curveDataWidget) curveDataWidget.value = val;
-          },
+          // curve_data is the source of truth (onConfigure loads it into the editor).
+          // Never write it from here: older workflows can hold a wrong editor copy.
+          setValue: (val: string): void => instance.deserialise(val),
           serialize: false,
           hideOnZoom: false,
           // v1 (DOMWidgetImpl.computeLayoutSize) reads these callbacks to

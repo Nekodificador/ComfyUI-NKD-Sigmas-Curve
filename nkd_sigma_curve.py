@@ -15,8 +15,8 @@ Interpolation modes:
 from __future__ import annotations
 
 import json
+import logging
 import os
-import re
 import torch
 
 from comfy_api.latest import ComfyExtension, io
@@ -376,135 +376,63 @@ class NKDSigmaCurve(io.ComfyNode):
         return io.NodeOutput(sigmas, sigma_values, ui=ui_extra)
 
 
-# ─── Preset storage ─────────────────────────────────────────────────────────
+# ─── Preset migration ───────────────────────────────────────────────────────
 #
-# Curve presets are stored in the ComfyUI user directory so they survive
-# custom-node updates and can be shared across sessions. Only user-created
-# presets exist — for stock schedules (karras, simple, linear, …) users can
-# already pick those directly in the KSampler.
+# The editor keeps curve presets in ComfyUI's per-user storage. Versions up to
+# 1.6.2 kept one shared file in the root of the user directory instead.
 
-_PRESET_NAME_RE = re.compile(r"^[\w \-().]{1,64}$")
+_PRESETS_FILE = "nkd_sigma_curve_presets.json"
 
 
-def _user_presets_path() -> str:
-    """Resolve the path to the user's preset JSON file in ComfyUI/user/."""
-    try:
-        import folder_paths  # type: ignore
-        user_dir = folder_paths.get_user_directory()
-    except Exception:
-        # Fallback: alongside the custom node (worst case, never read-only)
-        user_dir = os.path.join(os.path.dirname(os.path.realpath(__file__)))
-    os.makedirs(user_dir, exist_ok=True)
-    return os.path.join(user_dir, "nkd_sigma_curve_presets.json")
+def _load_presets(path: str) -> list:
+    with open(path, "r", encoding="utf-8") as f:
+        data = json.load(f)
+    if not isinstance(data, list):
+        raise ValueError("not a list of presets")
+    return data
 
 
-def _read_user_presets() -> list[dict]:
-    path = _user_presets_path()
-    if not os.path.exists(path):
-        return []
-    try:
-        with open(path, "r", encoding="utf-8") as f:
-            data = json.load(f)
-        if isinstance(data, list):
-            return [p for p in data if isinstance(p, dict) and "name" in p]
-    except (OSError, json.JSONDecodeError):
-        pass
-    return []
-
-
-def _write_user_presets(presets: list[dict]) -> None:
-    path = _user_presets_path()
-    tmp = path + ".tmp"
-    with open(tmp, "w", encoding="utf-8") as f:
-        json.dump(presets, f, indent=2, ensure_ascii=False)
-    os.replace(tmp, path)
-
-
-def _sanitise_preset(payload: dict) -> dict | None:
-    """Validate and normalise an incoming preset payload from the frontend."""
-    name = str(payload.get("name", "")).strip()
-    if not _PRESET_NAME_RE.match(name):
-        return None
-    raw_points = payload.get("points")
-    if not isinstance(raw_points, list) or len(raw_points) < 2:
-        return None
-    pts: list[list[float]] = []
-    for p in raw_points:
-        try:
-            x = max(0.0, min(1.0, float(p[0])))
-            y = max(0.0, min(1.0, float(p[1])))
-            w = max(1.0, min(10.0, float(p[2]))) if len(p) > 2 else 1.0
-            pts.append([x, y, w])
-        except (IndexError, TypeError, ValueError):
-            return None
-    interp = payload.get("interpolation", "smooth")
-    if interp not in ("smooth", "linear"):
-        interp = "smooth"
-    try:
-        tension = max(1.0, min(10.0, float(payload.get("tension", 1.0))))
-    except (TypeError, ValueError):
-        tension = 1.0
-    locked = bool(payload.get("endpointsLocked", True))
-    return {
-        "name": name,
-        "points": pts,
-        "interpolation": interp,
-        "tension": tension,
-        "endpointsLocked": locked,
-    }
-
-
-def _register_preset_routes() -> None:
-    """Register the /nkd_sigma_curve/presets endpoints with ComfyUI's server."""
-    try:
-        from server import PromptServer  # type: ignore
-        from aiohttp import web  # type: ignore
-    except ImportError:
+def _migrate_user_presets(legacy: str, user_root: str) -> None:
+    """Copy the old presets into one user's folder, once. The old file stays."""
+    target = os.path.join(user_root, _PRESETS_FILE)
+    # Without this mark, a preset deleted later would come back on every start.
+    done = target + ".migrated"
+    if os.path.exists(done):
         return
+    old = _load_presets(legacy)
+    presets = _load_presets(target) if os.path.exists(target) else []
 
-    routes = PromptServer.instance.routes
+    def key(p):
+        return str(p.get("name")).lower() if isinstance(p, dict) else None
 
-    # GET and POST share one handler so the preset list survives hot reloads.
-    @routes.route("*", "/nkd_sigma_curve/presets")
-    async def presets(request):
-        if request.method == "GET":
-            return web.json_response({"user": _read_user_presets()})
-        if request.method != "POST":
-            raise web.HTTPMethodNotAllowed(request.method, ["GET", "POST"])
+    taken = {key(p) for p in presets}
+    missing = [p for p in old if isinstance(p, dict) and "name" in p and key(p) not in taken]
+    os.makedirs(user_root, exist_ok=True)
+    if missing:
+        tmp = target + ".tmp"
+        with open(tmp, "w", encoding="utf-8") as f:
+            json.dump(presets + missing, f, indent=2, ensure_ascii=False)
+        os.replace(tmp, target)
+    with open(done, "w", encoding="utf-8"):
+        pass
+
+
+def migrate_presets(user_dir: str) -> None:
+    """Bring presets saved by older versions to every user. Never raises."""
+    legacy = os.path.join(user_dir, _PRESETS_FILE)
+    if not os.path.exists(legacy):
+        return
+    users = ["default"]
+    try:
+        with open(os.path.join(user_dir, "users.json"), "r", encoding="utf-8") as f:
+            users += [u for u in json.load(f) if os.path.isdir(os.path.join(user_dir, u))]
+    except (OSError, ValueError, TypeError):
+        pass  # single-user install
+    for user in users:
         try:
-            payload = await request.json()
-        except Exception:
-            return web.json_response({"error": "invalid json"}, status=400)
-        clean = _sanitise_preset(payload)
-        if clean is None:
-            return web.json_response({"error": "invalid preset"}, status=400)
-        presets = _read_user_presets()
-        # Replace if name exists (case-insensitive), else append
-        idx = next(
-            (i for i, p in enumerate(presets) if p.get("name", "").lower() == clean["name"].lower()),
-            -1,
-        )
-        if idx >= 0:
-            presets[idx] = clean
-        else:
-            presets.append(clean)
-        _write_user_presets(presets)
-        return web.json_response({"ok": True, "preset": clean})
-
-    @routes.delete("/nkd_sigma_curve/presets/{name}")
-    async def delete_preset(request):
-        name = request.match_info.get("name", "").strip()
-        if not name:
-            return web.json_response({"error": "missing name"}, status=400)
-        presets = _read_user_presets()
-        new_presets = [p for p in presets if p.get("name", "").lower() != name.lower()]
-        if len(new_presets) == len(presets):
-            return web.json_response({"error": "not found"}, status=404)
-        _write_user_presets(new_presets)
-        return web.json_response({"ok": True})
-
-
-_register_preset_routes()
+            _migrate_user_presets(legacy, os.path.join(user_dir, user))
+        except (OSError, ValueError) as e:
+            logging.warning("[NKD Sigmas Curve] Saved presets were not copied, the old file is untouched: %s", e)
 
 
 # ─── V3 Extension entrypoint ──────────────────────────────────────────────────
