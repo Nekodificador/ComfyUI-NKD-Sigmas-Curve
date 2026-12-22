@@ -1,5 +1,11 @@
 # Changelog
 
+### v1.6.3 · Presets and examples
+
+- Presets are saved in your ComfyUI user storage
+- **H3 Audio Shift Curve** stays flat after reopening a workflow
+- Three example workflows
+
 ### v1.6.2 · Compact toolbar
 
 - **Sigmas Curve**: the controls take two rows instead of five. A Smooth/Linear switch, the weight slider and icon buttons sit on top; presets and the step readout below. The usage hint moves to a tooltip
